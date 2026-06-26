@@ -7,7 +7,7 @@
         <div>
             <h1 data-i18n="home.dashboard_title">Bảng điều khiển</h1>
             <p data-i18n="home.dashboard_subtitle">Quản lý tổng quan hệ thống nhân sự</p>
-            <p class="muted top-gap-md">Tài khoản: <strong>{{ $taiKhoan['TenDangNhap'] ?? 'N/A' }}</strong></p>
+            <p class="muted top-gap-md">Tài khoản: <strong>{{ $taiKhoan['TenDangNhap'] ?? 'Chưa có' }}</strong></p>
         </div>
 
         <div class="header-actions">

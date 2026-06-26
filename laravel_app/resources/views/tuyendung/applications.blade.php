@@ -53,14 +53,60 @@
                 </tr></thead>
                 <tbody>
                 @forelse ($applications as $application)
+                    @php
+                        $ngayNopRaw = $application->NgayNop ?? null;
+                        $ngayNopTs = $ngayNopRaw ? strtotime((string) $ngayNopRaw) : false;
+                        $diemCvRaw = $application->DiemCV ?? null;
+                        $hasValidDiemCv = $diemCvRaw !== null && $diemCvRaw !== '' && is_numeric($diemCvRaw);
+                        $soLichRaw = $application->SoLichPhongVan ?? null;
+                        $hasValidSoLich = $soLichRaw !== null && $soLichRaw !== '' && is_numeric($soLichRaw);
+                    @endphp
                     <tr>
-                        <td>{{ $application->MaHS }}</td>
                         <td>
-                            <strong>{{ $application->HoTen }}</strong>
-                            <div class="muted top-gap-sm">{{ $application->Email ?: 'Chưa có email' }} | {{ $application->DienThoai ?: 'Chưa có số điện thoại' }}</div>
+                            @if (!empty($application->MaHS))
+                                {{ $application->MaHS }}
+                            @else
+                                <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: thiếu mã hồ sơ</span>
+                            @endif
                         </td>
-                        <td>{{ $application->DiemCV }}/10</td>
-                        <td>{{ $application->NgayNop }}</td>
+                        <td>
+                            @if (!empty($application->HoTen))
+                                <strong>{{ $application->HoTen }}</strong>
+                            @else
+                                <span class="field-status field-status-source">Thiếu dữ liệu nguồn họ tên</span>
+                            @endif
+                            <div class="muted top-gap-sm">
+                                @if (!empty($application->Email))
+                                    {{ $application->Email }}
+                                @else
+                                    <span class="field-status field-status-source">Thiếu dữ liệu nguồn email</span>
+                                @endif
+                                |
+                                @if (!empty($application->DienThoai))
+                                    {{ $application->DienThoai }}
+                                @else
+                                    <span class="field-status field-status-source">Thiếu dữ liệu nguồn số điện thoại</span>
+                                @endif
+                            </div>
+                        </td>
+                        <td>
+                            @if ($hasValidDiemCv)
+                                {{ $diemCvRaw }}/10
+                            @elseif ($diemCvRaw === null || $diemCvRaw === '')
+                                <span class="field-status field-status-source">Thiếu dữ liệu nguồn điểm CV</span>
+                            @else
+                                <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: điểm CV</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if ($ngayNopRaw === null || $ngayNopRaw === '')
+                                <span class="field-status field-status-source">Thiếu dữ liệu nguồn ngày nộp</span>
+                            @elseif ($ngayNopTs === false)
+                                <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: ngày nộp</span>
+                            @else
+                                {{ date('d/m/Y', $ngayNopTs) }}
+                            @endif
+                        </td>
                         <td class="min-col-240">
                             @if (in_array('capnhat_trangthai', session('quyen', []), true))
                                 <form method="post" action="{{ route('tuyendung.hoso.status', ['application' => $application->MaHS]) }}" class="review-action-form">
@@ -74,10 +120,22 @@
                                         <button class="btn" type="submit">Cập nhật</button>
                                 </form>
                             @else
-                                {{ $application->TrangThai }}
+                                @if (!empty($application->TrangThai))
+                                    {{ $application->TrangThai }}
+                                @else
+                                    <span class="field-status field-status-source">Thiếu dữ liệu nguồn trạng thái</span>
+                                @endif
                             @endif
                         </td>
-                        <td>{{ $application->SoLichPhongVan }}</td>
+                        <td>
+                            @if ($hasValidSoLich)
+                                {{ (int) $soLichRaw }}
+                            @elseif ($soLichRaw === null || $soLichRaw === '')
+                                <span class="field-status field-status-source">Thiếu dữ liệu nguồn lịch PV</span>
+                            @else
+                                <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: số lịch PV</span>
+                            @endif
+                        </td>
                         <td class="nowrap-cell">
                             @if (in_array('xem_lich_phong_van', session('quyen', []), true))
                                 <a class="btn btn-secondary" href="{{ route('tuyendung.hoso.phongvan', ['application' => $application->MaHS]) }}">Phỏng vấn</a>
@@ -88,7 +146,16 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="muted">Không có hồ sơ ứng tuyển trong đợt này.</td></tr>
+                    <tr>
+                        <td colspan="7" class="muted">
+                            <div class="empty-state-note">
+                                <span>Chưa có hồ sơ ứng tuyển trong đợt này.</span>
+                                @if (in_array('them_ho_so', session('quyen', []), true))
+                                    <a class="btn btn-secondary" href="{{ route('tuyendung.ungvien.index') }}">Chọn ứng viên để nộp hồ sơ</a>
+                                @endif
+                            </div>
+                        </td>
+                    </tr>
                 @endforelse
                 </tbody>
             </table>

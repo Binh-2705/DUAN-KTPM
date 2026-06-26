@@ -21,17 +21,26 @@ class PermissionMiddleware
                 ->withErrors(['auth' => 'Ban can dang nhap truoc.']);
         }
 
+        $requiredPermissions = array_values(array_filter(array_map('trim', explode('|', $permission))));
+        if ($requiredPermissions === []) {
+            $requiredPermissions = [$permission];
+        }
+
         // Dùng quyền đã load trong session — không query DB
         $sessionPermissions = (array) $request->session()->get('quyen', []);
-        if (in_array($permission, $sessionPermissions, true)) {
-            return $next($request);
+        foreach ($requiredPermissions as $requiredPermission) {
+            if (in_array($requiredPermission, $sessionPermissions, true)) {
+                return $next($request);
+            }
         }
 
         // Fallback: query DB (cache 5 phút) nếu session chưa có quyền
-        if (!$this->permissionService->hasPermissionFromCache($maTK, $permission)) {
-            abort(403, 'Ban khong co quyen truy cap chuc nang nay.');
+        foreach ($requiredPermissions as $requiredPermission) {
+            if ($this->permissionService->hasPermissionFromCache($maTK, $requiredPermission)) {
+                return $next($request);
+            }
         }
 
-        return $next($request);
+        abort(403, 'Ban khong co quyen truy cap chuc nang nay.');
     }
 }

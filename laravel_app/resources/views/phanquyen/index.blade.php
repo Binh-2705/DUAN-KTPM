@@ -48,10 +48,14 @@
                     </div>
                 </form>
 
-                <form method="post" action="{{ route('phanquyen.restore-defaults', ['role' => $role['MaVaiTro']]) }}" class="top-gap-md">
-                    @csrf
-                    <button class="btn btn-danger" type="submit" onclick="return confirm('Khôi phục quyền mặc định cho vai trò này?');">Khôi phục mặc định</button>
-                </form>
+                @if (strtolower(trim((string) $role['TenVaiTro'])) === 'admin')
+                    <form method="post" action="{{ route('phanquyen.restore-defaults', ['role' => $role['MaVaiTro']]) }}" class="top-gap-md">
+                        @csrf
+                        <button class="btn btn-danger" type="submit" onclick="return confirm('Khôi phục quyền mặc định cho vai trò này?');">Khôi phục mặc định</button>
+                    </form>
+                @else
+                    <div class="top-gap-md muted">Vai trò này chưa có bộ quyền mặc định riêng để khôi phục.</div>
+                @endif
             </article>
         @endforeach
     </section>

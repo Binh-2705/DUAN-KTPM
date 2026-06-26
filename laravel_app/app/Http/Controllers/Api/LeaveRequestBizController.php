@@ -3,87 +3,47 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\LeaveRequestApprovalService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class LeaveRequestBizController extends Controller
 {
+    public function __construct(
+        private LeaveRequestApprovalService $approvalService,
+    ) {}
+
     private function conn(): string
     {
         return (string) config('service_registry.services.hr.connection', config('database.default'));
     }
 
-    public function approve(int $id): JsonResponse
+    public function approve(Request $request, int $id): JsonResponse
     {
-        $connection = DB::connection($this->conn());
-
         try {
-            $result = $connection->transaction(function () use ($connection, $id) {
-                $leave = $connection->table('nghiphep')->where('MaNP', $id)->lockForUpdate()->first();
-                if ($leave === null) {
-                    return ['ok' => false, 'message' => 'Không tìm thấy đơn nghỉ phép.'];
-                }
+            $result = $this->approvalService->approve($id, $request);
 
-                $status = trim((string) ($leave->TrangThai ?? ''));
-                if ($status !== 'Chờ duyệt') {
-                    return ['ok' => false, 'message' => 'Đơn nghỉ phép không còn ở trạng thái Chờ duyệt.'];
-                }
-
-                $connection->table('nghiphep')->where('MaNP', $id)->update([
-                    'TrangThai' => 'Đã duyệt',
-                    'NgayDuyet' => now()->toDateString(),
-                ]);
-
-                $cursor = strtotime((string) $leave->TuNgay);
-                $end = strtotime((string) $leave->DenNgay);
-                while ($cursor !== false && $end !== false && $cursor <= $end) {
-                    $date = date('Y-m-d', $cursor);
-                    $connection->table('chamcong')->updateOrInsert(
-                        ['MaNV' => (int) $leave->MaNV, 'Ngay' => $date],
-                        ['TrangThai' => 'Nghi phep', 'GioVao' => null, 'GioRa' => null]
-                    );
-                    $cursor = strtotime('+1 day', $cursor);
-                }
-
-                return [
-                    'ok' => true,
-                    'message' => 'Đã duyệt đơn nghỉ phép.',
-                    'state_diff' => 'Trạng thái: ' . $status . ' -> Đã duyệt',
-                ];
-            });
-
-            return is_array($result) && ($result['ok'] ?? false)
-                ? response()->json($result)
-                : response()->json($result, 422);
+            return response()->json($result, (int) ($result['http_status'] ?? (($result['ok'] ?? false) ? 200 : 422)));
         } catch (\Throwable) {
-            return response()->json(['ok' => false, 'message' => 'Không thể duyệt đơn nghỉ phép.'], 500);
+            return response()->json(['ok' => false, 'message' => 'Không thể duyệt đơn nghỉ phép.', 'http_status' => 500], 500);
         }
     }
 
-    public function reject(int $id): JsonResponse
+    public function reject(Request $request, int $id): JsonResponse
     {
-        $connection = DB::connection($this->conn());
+        try {
+            $result = $this->approvalService->reject($id, $request);
 
-        $leave = $connection->table('nghiphep')->where('MaNP', $id)->first();
-        if ($leave === null) {
-            return response()->json(['ok' => false, 'message' => 'Không tìm thấy đơn nghỉ phép.'], 404);
+            return response()->json($result, (int) ($result['http_status'] ?? (($result['ok'] ?? false) ? 200 : 422)));
+        } catch (\Throwable) {
+            return response()->json(['ok' => false, 'message' => 'Không thể từ chối đơn nghỉ phép.', 'http_status' => 500], 500);
         }
+    }
 
-        $status = trim((string) ($leave->TrangThai ?? ''));
-        if ($status !== 'Chờ duyệt') {
-            return response()->json(['ok' => false, 'message' => 'Đơn nghỉ phép không còn ở trạng thái Chờ duyệt.'], 422);
-        }
-
-        $connection->table('nghiphep')->where('MaNP', $id)->update([
-            'TrangThai' => 'Từ chối',
-            'NgayDuyet' => now()->toDateString(),
-        ]);
-
-        return response()->json([
-            'ok' => true,
-            'message' => 'Đã từ chối đơn nghỉ phép.',
-            'state_diff' => 'Trạng thái: ' . $status . ' -> Từ chối',
-        ]);
+    public function approvalProgress(int $id): JsonResponse
+    {
+        return response()->json($this->approvalService->progress($id));
     }
 
     public function create(int $employeeId, string $startDate, string $endDate, string $reason, string $leaveType): JsonResponse

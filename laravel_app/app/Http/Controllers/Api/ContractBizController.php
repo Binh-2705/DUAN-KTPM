@@ -24,7 +24,7 @@ class ContractBizController extends Controller
         $contract = DB::connection($this->payrollConn())->table('hopdong')->where('MaHopDong', $id)->first();
 
         if (!$contract) {
-            return response()->json(['ok' => false, 'message' => 'Hop dong khong ton tai.'], 404);
+            return response()->json(['ok' => false, 'message' => 'Hợp đồng không tồn tại.'], 404);
         }
 
         $row = (array) $contract;
@@ -59,7 +59,7 @@ class ContractBizController extends Controller
         // Validate uniqueness of SoHopDong
         $exists = DB::connection($this->payrollConn())->table('hopdong')->where('SoHopDong', $payload['SoHopDong'])->exists();
         if ($exists) {
-            return response()->json(['ok' => false, 'message' => 'So hop dong da ton tai.'], 422);
+            return response()->json(['ok' => false, 'message' => 'Số hợp đồng đã tồn tại.'], 422);
         }
 
         $current = DB::connection($this->payrollConn())->table('hopdong')->where('MaHopDong', $id)->first();

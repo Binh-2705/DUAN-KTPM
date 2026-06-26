@@ -1,5 +1,5 @@
 @php $title = strtoupper($service) . ' / ' . $resource @endphp
-@php $subtitle = 'Chi tiết tài nguyên và dữ liệu đang được map qua cổng kết nối dịch vụ' @endphp
+@php $subtitle = 'Chi tiết tài nguyên và dữ liệu đang được map qua service registry' @endphp
 @extends('layouts.app')
 
 @section('content')
@@ -12,7 +12,7 @@
                     Bảng: <span class="code-chip">{{ $resourceConfig['table'] }}</span>
                     Khóa chính: <span class="code-chip">{{ $resourceConfig['primary_key_label'] ?? (is_array($resourceConfig['primary_key']) ? implode(', ', $resourceConfig['primary_key']) : $resourceConfig['primary_key']) }}</span>
                 </div>
-                <div class="page-note top-gap-md">API: <span class="code-chip">GET /api/services/{{ $service }}/{{ $resource }}</span></div>
+                <div class="page-note top-gap-md">API: <span class="code-chip">Dữ liệu được truy cập trực tiếp theo service cấu hình</span></div>
                 <div class="page-note top-gap-sm">Token API đã cấu hình: <strong>{{ $apiTokenConfigured ? 'có' : 'chưa' }}</strong></div>
                 @if ($resourceConfig['read_only'] ?? false)
                     <div class="page-note top-gap-sm">Chế độ tài nguyên: <strong>chỉ xem</strong></div>
@@ -29,7 +29,17 @@
 
     <section class="panel">
         @if (session('success'))
-            <div class="flash-alert flash-success flash-inline">{{ session('success') }}</div>
+            <div class="flash-alert flash-success flash-inline">
+                <div class="flash-title">Thao tác dữ liệu thành công</div>
+                <div>{{ session('success') }}</div>
+                <div class="flash-hint">Tiếp tục rà soát danh sách để xác nhận dữ liệu vừa thay đổi.</div>
+                <div class="flash-actions">
+                    @if (!($resourceConfig['read_only'] ?? false))
+                        <a class="btn btn-secondary" href="{{ route('services.create', ['service' => $service, 'resource' => $resource]) }}">Thêm bản ghi mới</a>
+                    @endif
+                    <a class="btn btn-secondary" href="{{ route('services.index') }}">Về bảng dịch vụ</a>
+                </div>
+            </div>
         @endif
 
         <h3 class="no-top-margin">Danh sách dữ liệu</h3>
@@ -43,7 +53,12 @@
         @endphp
 
         @if ($items->isEmpty())
-            <div class="service-empty top-gap-lg">Không có dữ liệu.</div>
+            <div class="service-empty top-gap-lg">
+                <div>Không có dữ liệu phù hợp cho tài nguyên này.</div>
+                @if (!($resourceConfig['read_only'] ?? false))
+                    <div class="top-gap-sm"><a class="btn btn-secondary" href="{{ route('services.create', ['service' => $service, 'resource' => $resource]) }}">Thêm bản ghi đầu tiên</a></div>
+                @endif
+            </div>
         @else
             <div class="table-shell top-gap-lg">
                 <table class="data-table table-compact">

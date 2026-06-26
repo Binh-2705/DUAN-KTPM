@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Events\MonthlyPayrollProcessed;
 use App\Services\PayrollService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -65,6 +66,13 @@ class ProcessMonthlyPayrollJob implements ShouldQueue
                 'year'      => $this->year,
                 'processed' => $count,
             ]);
+
+            event(new MonthlyPayrollProcessed(
+                $this->month,
+                $this->year,
+                $count,
+                $this->triggeredBy
+            ));
         } catch (\Throwable $e) {
             Cache::put($cacheKey, [
                 'status'    => 'failed',

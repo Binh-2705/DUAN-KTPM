@@ -39,6 +39,10 @@ return [
                     'table' => 'nghiphep',
                     'primary_key' => 'MaNP',
                 ],
+                'leave-balances' => [
+                    'table' => 'leave_balances',
+                    'primary_key' => 'id',
+                ],
                 'reward-discipline-types' => [
                     'table' => 'loaikhenthuongkyluat',
                     'primary_key' => 'MaLoai',

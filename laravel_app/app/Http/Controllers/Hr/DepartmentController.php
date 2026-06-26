@@ -44,9 +44,9 @@ class DepartmentController extends Controller
             $departmentId = $this->departmentService->create($payload);
 
             return redirect()->route('phongban.edit', ['department' => $departmentId])
-                ->with('success', 'Da tao phong ban thanh cong.');
+                ->with('success', 'Đã tạo phòng ban thành công.');
         } catch (QueryException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the tao phong ban: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể tạo phòng ban: ' . $exception->getMessage()]);
         }
     }
 
@@ -69,9 +69,9 @@ class DepartmentController extends Controller
             $this->departmentService->update($department, $payload);
 
             return redirect()->route('phongban.edit', ['department' => $department])
-                ->with('success', 'Da cap nhat phong ban thanh cong.');
+                ->with('success', 'Đã cập nhật phòng ban thành công.');
         } catch (QueryException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the cap nhat phong ban: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể cập nhật phòng ban: ' . $exception->getMessage()]);
         }
     }
 
@@ -81,9 +81,9 @@ class DepartmentController extends Controller
             $this->departmentService->delete($department);
 
             return redirect()->route('phongban.index')
-                ->with('success', 'Da xoa phong ban thanh cong.');
+                ->with('success', 'Đã xóa phòng ban thành công.');
         } catch (QueryException $exception) {
-            return back()->withErrors(['form' => 'Khong the xoa phong ban do con du lieu lien quan.']);
+            return back()->withErrors(['form' => 'Không thể xóa phòng ban do còn dữ liệu liên quan.']);
         }
     }
 
@@ -121,7 +121,7 @@ class DepartmentController extends Controller
 
         $handle = fopen($request->file('filecsv')->getRealPath(), 'r');
         if ($handle === false) {
-            return back()->withErrors(['form' => 'Khong the doc file CSV.']);
+            return back()->withErrors(['form' => 'Không thể đọc file CSV.']);
         }
 
         $rows = [];
@@ -136,7 +136,7 @@ class DepartmentController extends Controller
 
         $count = $this->departmentService->importRows($rows);
 
-        return redirect()->route('phongban.index')->with('success', "Da import {$count} phong ban.");
+        return redirect()->route('phongban.index')->with('success', "Đã nhập {$count} phòng ban.");
     }
 
     private function validatePayload(Request $request): array

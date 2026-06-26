@@ -3,7 +3,8 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Database\Query\Builder;
+use App\Models\AttendanceRecord;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,33 +18,21 @@ class AttendanceBizController extends Controller
 
     private function baseQuery(): Builder
     {
-        return DB::connection($this->conn())
-            ->table('chamcong as cc')
-            ->join('nhanvien as nv', 'nv.MaNV', '=', 'cc.MaNV')
-            ->leftJoin('hosonhanvien as hs', 'hs.MaNV', '=', 'nv.MaNV')
-            ->leftJoin('phongban as pb', 'pb.MaPB', '=', 'hs.MaPB')
-            ->select(['cc.MaCC', 'cc.MaNV', 'cc.Ngay', 'cc.GioVao', 'cc.GioRa', 'cc.TrangThai', 'cc.GhiChu', 'nv.HoTen', 'pb.TenPB']);
+        return AttendanceRecord::query()->withEmployeeContext();
     }
 
-    public function paginate(Request $request): JsonResponse
+    public function paginate(Request $request): JsonResponse  // api cho phân trang 
     {
-        $filters = (array) $request->input('filters', []);
-        $perPage = max(1, min((int) $request->input('perPage', 15), 100));
+        $filters = (array) $request->input('filters', []); // sinh ra để chứa các điều kiện lọc, có thể mở rộng thêm sau này mà không cần đổi định nghĩa API
+        $perPage = max(1, min((int) $request->input('perPage', 15), 100)); // giới hạn số bản ghi trên mỗi trang để tránh quá tải
         $page    = max(1, (int) $request->input('page', 1));
 
         $query = $this->baseQuery()
-            ->when(!empty($filters['ma_nv']), fn (Builder $q) => $q->where('cc.MaNV', (int) $filters['ma_nv']))
-            ->when(!empty($filters['q']), function (Builder $q) use ($filters) {
-                $kw = trim((string) $filters['q']);
-                $q->where(fn (Builder $i) => $i->where('nv.HoTen', 'like', "%{$kw}%")->orWhere('cc.MaNV', 'like', "%{$kw}%"));
-            })
-            ->when(!empty($filters['status']), fn (Builder $q) => $q->where('cc.TrangThai', $filters['status']))
-            ->when(!empty($filters['date']), fn (Builder $q) => $q->whereDate('cc.Ngay', $filters['date']))
-            ->orderByDesc('cc.Ngay')
-            ->orderBy('cc.MaNV');
+            ->applyFilters($filters)
+            ->sortDefault();
 
         $total = (clone $query)->count();
-        $data  = $query->forPage($page, $perPage)->get()->map(fn ($r) => (array) $r)->all();
+        $data  = $query->forPage($page, $perPage)->get()->map(fn ($r) => $r->toArray())->all();
 
         return response()->json(['ok' => true, 'data' => $data, 'total' => $total, 'per_page' => $perPage, 'current_page' => $page]);
     }
@@ -52,9 +41,9 @@ class AttendanceBizController extends Controller
     {
         $item = $this->baseQuery()->where('cc.MaCC', $id)->first();
         if (!$item) {
-            return response()->json(['ok' => false, 'message' => 'Cham cong khong ton tai.'], 404);
+            return response()->json(['ok' => false, 'message' => 'Chấm công không tồn tại.'], 404);
         }
-        return response()->json(['ok' => true, 'data' => (array) $item]);
+        return response()->json(['ok' => true, 'data' => $item->toArray()]);
     }
 
     public function employeeOptions(): JsonResponse
@@ -120,7 +109,7 @@ class AttendanceBizController extends Controller
                 $q->whereYear('cc.Ngay', (int) $filters['year']);
             })
             ->orderByDesc('cc.Ngay')
-            ->get()->map(fn ($r) => (array) $r)->all();
+            ->get()->map(fn ($r) => $r->toArray())->all();
 
         return response()->json(['ok' => true, 'data' => $rows]);
     }
@@ -133,7 +122,7 @@ class AttendanceBizController extends Controller
 
         $conn = DB::connection($this->conn());
 
-        // Get all employees with department (optionally filtered to a single employee)
+        // Lấy tất cả nhân viên theo phòng ban (có thể lọc theo từng nhân viên cụ thể)
         $employees = $conn->table('nhanvien as nv')
             ->leftJoin('hosonhanvien as hs', 'hs.MaNV', '=', 'nv.MaNV')
             ->leftJoin('phongban as pb', 'pb.MaPB', '=', 'hs.MaPB')
@@ -143,7 +132,7 @@ class AttendanceBizController extends Controller
             ->orderBy('nv.HoTen')
             ->get();
 
-        // Get attendance records for the month
+        // Lấy các bản ghi chấm công trong tháng
         $records = $conn->table('chamcong')
             ->whereMonth('Ngay', $month)
             ->whereYear('Ngay', $year)

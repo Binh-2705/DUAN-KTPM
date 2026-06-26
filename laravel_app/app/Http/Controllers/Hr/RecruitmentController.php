@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 
 use App\Services\RecruitmentService;
 use Illuminate\Database\QueryException;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -22,12 +23,28 @@ class RecruitmentController extends Controller
     public function index(Request $request): View
     {
         $campaigns = $this->recruitmentService->paginate($request->only(['q', 'status']));
+        /** @var LengthAwarePaginator $campaigns */
+        $campaigns->setCollection(
+            $campaigns->getCollection()->map(fn ($campaign) => (object) $this->normalizeCampaignListRow((array) $campaign))
+        );
         $campaigns->appends($request->query());
 
         return view('tuyendung.index', [
             'campaigns' => $campaigns,
             'filters' => $request->only(['q', 'status']),
         ]);
+    }
+
+    private function normalizeCampaignListRow(array $row): array
+    {
+        return [
+            'MaDTD' => (int) ($row['MaDTD'] ?? 0),
+            'TenDotTuyenDung' => (string) ($row['TenDotTuyenDung'] ?? ''),
+            'ViTriTuyenDung' => (string) ($row['ViTriTuyenDung'] ?? ''),
+            'SoLuong' => (int) ($row['SoLuong'] ?? 0),
+            'SoHoSo' => (int) ($row['SoHoSo'] ?? 0),
+            'TrangThai' => (string) ($row['TrangThai'] ?? ''),
+        ];
     }
 
     public function create(): View
@@ -43,9 +60,9 @@ class RecruitmentController extends Controller
             $campaignId = $this->recruitmentService->create($payload);
 
             return redirect()->route('tuyendung.edit', ['recruitment' => $campaignId])
-                ->with('success', 'Da tao dot tuyen dung thanh cong.');
+                ->with('success', 'Đã tạo đợt tuyển dụng thành công.');
         } catch (QueryException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the tao dot tuyen dung: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể tạo đợt tuyển dụng: ' . $exception->getMessage()]);
         }
     }
 
@@ -78,9 +95,9 @@ class RecruitmentController extends Controller
             $this->recruitmentService->update($recruitment, $payload);
 
             return redirect()->route('tuyendung.edit', ['recruitment' => $recruitment])
-                ->with('success', 'Da cap nhat dot tuyen dung thanh cong.');
+                ->with('success', 'Đã cập nhật đợt tuyển dụng thành công.');
         } catch (QueryException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the cap nhat dot tuyen dung: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể cập nhật đợt tuyển dụng: ' . $exception->getMessage()]);
         }
     }
 
@@ -90,12 +107,12 @@ class RecruitmentController extends Controller
             $this->recruitmentService->delete($recruitment);
 
             return redirect()->route('tuyendung.index')
-                ->with('success', 'Da xoa dot tuyen dung thanh cong.');
+                ->with('success', 'Đã xóa đợt tuyển dụng thành công.');
         } catch (QueryException $exception) {
-            return back()->withErrors(['form' => 'Khong the xoa dot tuyen dung.']);
+            return back()->withErrors(['form' => 'Không thể xóa đợt tuyển dụng.']);
         } catch (RuntimeException $exception) {
             return redirect()->route('tuyendung.index')
-                ->withErrors(['form' => 'Khong the ket noi dich vu tuyen dung, da chuyen sang du lieu du phong.']);
+                ->withErrors(['form' => 'Không thể kết nối dịch vụ tuyển dụng, đã chuyển sang dữ liệu dự phòng.']);
         }
     }
 
@@ -140,9 +157,9 @@ class RecruitmentController extends Controller
             $candidateId = $this->recruitmentService->createCandidate($payload);
 
             return redirect()->route('tuyendung.ungvien.apply', ['candidate' => $candidateId])
-                ->with('success', 'Da them ung vien thanh cong.');
+                ->with('success', 'Đã thêm ứng viên thành công.');
         } catch (QueryException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the tao ung vien: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể tạo ứng viên: ' . $exception->getMessage()]);
         }
     }
 
@@ -178,9 +195,9 @@ class RecruitmentController extends Controller
             ]);
 
             return redirect()->route('tuyendung.hoso.phongvan', ['application' => $applicationId])
-                ->with('success', 'Da tao ho so ung tuyen thanh cong.');
+                ->with('success', 'Đã tạo hồ sơ ứng tuyển thành công.');
         } catch (QueryException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the tao ho so ung tuyen: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể tạo hồ sơ ứng tuyển: ' . $exception->getMessage()]);
         }
     }
 
@@ -216,9 +233,9 @@ class RecruitmentController extends Controller
             $this->recruitmentService->updateApplicationStatus($application, (string) $payload['TrangThai']);
 
             return redirect()->route('tuyendung.hoso.index', ['recruitment' => $applicationRecord['MaDTD']])
-                ->with('success', 'Da cap nhat trang thai ho so.');
+                ->with('success', 'Đã cập nhật trạng thái hồ sơ.');
         } catch (QueryException $exception) {
-            return back()->withErrors(['form' => 'Khong the cap nhat trang thai: ' . $exception->getMessage()]);
+            return back()->withErrors(['form' => 'Không thể cập nhật trạng thái: ' . $exception->getMessage()]);
         }
     }
 
@@ -257,9 +274,9 @@ class RecruitmentController extends Controller
             $this->recruitmentService->storeInterview($application, $payload);
 
             return redirect()->route('tuyendung.hoso.phongvan', ['application' => $application])
-                ->with('success', 'Da them lich phong van.');
+                ->with('success', 'Đã thêm lịch phỏng vấn.');
         } catch (QueryException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the them lich phong van: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể thêm lịch phỏng vấn: ' . $exception->getMessage()]);
         }
     }
 
@@ -284,9 +301,9 @@ class RecruitmentController extends Controller
             $this->recruitmentService->storeReview($application, $payload);
 
             return redirect()->route('tuyendung.hoso.phongvan', ['application' => $application])
-                ->with('success', 'Da luu danh gia phong van.');
+                ->with('success', 'Đã lưu đánh giá phỏng vấn.');
         } catch (QueryException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the luu danh gia: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể lưu đánh giá: ' . $exception->getMessage()]);
         }
     }
 

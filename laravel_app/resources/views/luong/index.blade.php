@@ -9,6 +9,33 @@
 @extends('layouts.app')
 
 @section('content')
+    <div class="context-help-wrap">
+        <details class="context-help">
+            <summary>
+                <span class="context-help-icon" aria-hidden="true">i</span>
+                <span>Hướng dẫn nhanh</span>
+            </summary>
+            <div class="context-help-panel">
+                <p class="context-help-title">Cách dùng chức năng Bảng lương</p>
+                @if ($isSelfView)
+                    <ol class="context-help-steps">
+                        <li>Chọn đúng tháng/năm để xem bảng lương cá nhân.</li>
+                        <li>Mở <strong>Xem</strong> để kiểm tra chi tiết thành phần lương và các khoản khấu trừ.</li>
+                        <li>Nếu dữ liệu bất thường, gửi phản hồi cho bộ phận nhân sự kèm mã bảng lương.</li>
+                    </ol>
+                    <p class="context-help-note">Bạn đang ở chế độ tự xem, chỉ thao tác trên dữ liệu của chính bạn.</p>
+                @else
+                    <ol class="context-help-steps">
+                        <li>Chạy <strong>Tính lương tháng</strong> trước, sau đó kiểm tra kết quả theo bộ lọc tháng/năm.</li>
+                        <li>Dùng <strong>Xem</strong> hoặc <strong>Sửa</strong> để rà soát các dòng có trạng thái chưa chốt.</li>
+                        <li>Chỉ <strong>Chốt lương</strong> khi đã xác minh tổng lương và thực nhận.</li>
+                    </ol>
+                    <p class="context-help-note">Thứ tự thao tác khuyến nghị: Tính lương -> Rà soát -> Chốt lương.</p>
+                @endif
+            </div>
+        </details>
+    </div>
+
     @if ($canRun && !$isSelfView)
         <section class="panel">
             <form method="post" action="{{ route('luong.run-monthly') }}">
@@ -76,19 +103,69 @@
                 </thead>
                 <tbody>
                     @forelse ($records as $record)
+                        @php
+                            $monthValue = (int) ($record->Thang ?? 0);
+                            $yearValue = (int) ($record->Nam ?? 0);
+                            $hasValidMonth = $monthValue >= 1 && $monthValue <= 12;
+                            $hasValidYear = $yearValue >= 2000 && $yearValue <= 2100;
+                            $thucNhanRaw = $record->ThucNhan ?? null;
+                            $tongLuongRaw = $record->TongLuong ?? null;
+                            $hasValidThucNhan = $thucNhanRaw !== null && $thucNhanRaw !== '' && is_numeric($thucNhanRaw);
+                            $hasValidTongLuong = $tongLuongRaw !== null && $tongLuongRaw !== '' && is_numeric($tongLuongRaw);
+                        @endphp
                         <tr>
                             <td>{{ $record->MaBL }}</td>
                             <td>
-                                <strong>{{ $record->HoTen }}</strong>
-                                <div class="muted">Mã NV: {{ $record->MaNV }}</div>
+                                @if (!empty($record->HoTen))
+                                    <strong>{{ $record->HoTen }}</strong>
+                                @else
+                                    <span class="field-status field-status-source">Thiếu dữ liệu nguồn tên nhân viên</span>
+                                @endif
+                                <div class="muted">
+                                    @if (!empty($record->MaNV))
+                                        Mã NV: {{ $record->MaNV }}
+                                    @else
+                                        <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: thiếu mã nhân viên</span>
+                                    @endif
+                                </div>
                             </td>
-                            <td>{{ $record->Thang }}</td>
-                            <td>{{ $record->Nam }}</td>
-                            <td><strong class="metric-value-danger">{{ number_format((float) $record->TongLuong, 0, ',', '.') }}</strong></td>
-                            <td><strong class="metric-value-danger">{{ number_format((float) $record->TongLuong, 0, ',', '.') }}</strong></td>
+                            <td>
+                                @if ($hasValidMonth)
+                                    {{ $monthValue }}
+                                @else
+                                    <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: tháng</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if ($hasValidYear)
+                                    {{ $yearValue }}
+                                @else
+                                    <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: năm</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if ($hasValidThucNhan)
+                                    <strong class="metric-value-danger">{{ number_format((float) $thucNhanRaw, 0, ',', '.') }}</strong>
+                                @elseif ($thucNhanRaw === null || $thucNhanRaw === '')
+                                    <span class="field-status field-status-source">Thiếu dữ liệu nguồn thực nhận</span>
+                                @else
+                                    <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: thực nhận</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if ($hasValidTongLuong)
+                                    <strong class="metric-value-danger">{{ number_format((float) $tongLuongRaw, 0, ',', '.') }}</strong>
+                                @elseif ($tongLuongRaw === null || $tongLuongRaw === '')
+                                    <span class="field-status field-status-source">Thiếu dữ liệu nguồn tổng lương</span>
+                                @else
+                                    <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: tổng lương</span>
+                                @endif
+                            </td>
                             <td>
                                 @if ($record->TrangThai === 'Đã chốt')
                                     <span class="status-text-ok">Đã chốt</span>
+                                @elseif (empty($record->TrangThai))
+                                    <span class="field-status field-status-source">Thiếu dữ liệu nguồn trạng thái</span>
                                 @else
                                     <span class="status-text-warn">{{ $record->TrangThai }}</span>
                                 @endif
@@ -116,7 +193,14 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="muted">Chưa có dữ liệu lương.</td>
+                            <td colspan="8" class="muted">
+                                <div class="empty-state-note">
+                                    <span>Chưa có dữ liệu lương theo điều kiện lọc hiện tại.</span>
+                                    @if ($canRun && !$isSelfView)
+                                        <span class="muted-inline-note">Hãy chạy "Tính lương tháng" để tạo dữ liệu.</span>
+                                    @endif
+                                </div>
+                            </td>
                         </tr>
                     @endforelse
                 </tbody>

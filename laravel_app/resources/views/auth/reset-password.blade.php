@@ -14,7 +14,21 @@
             <span class="auth-title-badge">Khôi phục bằng token</span>
             <h2>Đặt lại mật khẩu</h2>
             <p>Token hợp lệ sẽ cho phép cập nhật mật khẩu trực tiếp mà không cần quay lại quy trình cũ.</p>
-            @if ($errors->any())<div class="auth-alert auth-alert-error">{{ $errors->first() }}</div>@endif
+            @if ($errors->any())
+                <div class="auth-alert auth-alert-error">
+                    <span class="auth-alert-title">Không thể cập nhật mật khẩu</span>
+                    <span>{{ $errors->first() }}</span>
+                    <span class="auth-alert-hint">Token có thể đã hết hạn hoặc mật khẩu xác nhận chưa khớp.</span>
+                    <span class="auth-alert-actions"><a href="{{ route('password.forgot') }}">Lấy lại token mới</a></span>
+                </div>
+            @endif
+            @if (session('success'))
+                <div class="auth-alert auth-alert-success">
+                    <span class="auth-alert-title">Mật khẩu đã được cập nhật</span>
+                    <span>{{ session('success') }}</span>
+                    <span class="auth-alert-hint">Bạn có thể đăng nhập lại bằng mật khẩu vừa đặt.</span>
+                </div>
+            @endif
             <form method="post" action="{{ route('password.reset.submit') }}" class="auth-form">
                 @csrf
                 <input type="hidden" name="token" value="{{ $token }}">

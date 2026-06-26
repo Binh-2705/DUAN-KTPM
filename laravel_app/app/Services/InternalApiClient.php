@@ -7,21 +7,100 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
-/**
- * InternalApiClient
- * ─────────────────
- * Thin HTTP wrapper that calls the application's own /api/biz/* endpoints.
- * Uses the same SERVICE_GATEWAY_TOKEN that external consumers use, so all
- * requests pass through ApiTokenMiddleware without any special bypass.
- *
- * Base URL is resolved from APP_URL (e.g. http://localhost) + /api.
- * Timeout: 10 s for queries, 60 s for long-running operations (payroll etc.).
- */
 class InternalApiClient
 {
-    private function baseUrl(): string
+    private function defaultBaseUrl(): string
     {
-        return rtrim((string) config('app.url', 'http://localhost'), '/') . '/api';
+        if (function_exists('request') && app()->bound('request')) {
+            $request = request();
+            $scriptName = (string) ($request->server('SCRIPT_NAME') ?: $request->server('PHP_SELF', ''));
+            $normalizedScript = str_replace('\\', '/', $scriptName);
+
+            $basePath = '';
+            if ($normalizedScript !== '' && $normalizedScript !== 'index.php' && $normalizedScript !== '/index.php') {
+                $directory = str_replace('\\', '/', dirname($normalizedScript));
+                if ($directory !== '.' && $directory !== '/' && $directory !== '\\') {
+                    $basePath = rtrim($directory, '/');
+                }
+            }
+
+            return rtrim($request->getSchemeAndHttpHost() . $basePath, '/') . '/api';
+        }
+
+        return (string) config('services.internal_api.default_base_url', rtrim((string) config('app.url', 'http://localhost'), '/') . '/api');
+    }
+
+    private function baseUrl(string $path, ?string $forcedService = null): string
+    {
+        $service = $forcedService ?? $this->serviceFromPath($path);
+        $defaultBaseUrl = $this->defaultBaseUrl();
+        $serviceBaseUrl = is_string($service)
+            ? (string) config("services.internal_api.endpoints.{$service}", '')
+            : '';
+
+        $baseUrl = $serviceBaseUrl !== '' ? $serviceBaseUrl : $defaultBaseUrl;
+
+        return rtrim($baseUrl, '/');
+    }
+
+    private function serviceFromPath(string $path): ?string
+    {
+        $normalized = trim($path, '/');
+        if ($normalized === '') {
+            return null;
+        }
+
+        $segments = explode('/', $normalized);
+        $first = $segments[0] ?? '';
+
+        if ($first === 'modules') {
+            $module = $segments[1] ?? '';
+            if ($module !== '') {
+                $service = config("laravel_resource_modules.{$module}.service");
+                if (is_string($service) && $service !== '') {
+                    return $service;
+                }
+            }
+
+            return null;
+        }
+
+        if (in_array($first, ['hr', 'payroll', 'attendance', 'recruitment', 'training', 'chatbot'], true)) {
+            return $first;
+        }
+
+        if ($first === 'reports') {
+            return 'reporting';
+        }
+
+        if ($first !== 'biz') {
+            return null;
+        }
+
+        $resource = $segments[1] ?? '';
+        $bizMap = [
+            'dashboard' => 'hr',
+            'employees' => 'hr',
+            'departments' => 'hr',
+            'employee-profiles' => 'hr',
+            'accounts' => 'hr',
+            'role-permissions' => 'hr',
+            'permissions' => 'hr',
+            'leave-requests' => 'hr',
+            'insurances' => 'hr',
+            'audit-log' => 'hr',
+            'search' => 'hr',
+            'system-health' => 'hr',
+            'attendance' => 'attendance',
+            'payroll' => 'payroll',
+            'contracts' => 'payroll',
+            'recruitment' => 'recruitment',
+            'training' => 'training',
+            'reports' => 'reporting',
+            'chatbot' => 'chatbot',
+        ];
+
+        return $bizMap[$resource] ?? null;
     }
 
     private function token(): string
@@ -29,9 +108,47 @@ class InternalApiClient
         return (string) config('services.service_gateway.token', '');
     }
 
+    /**
+     * @return array<string, string>
+     */
+    private function accountContextHeaders(): array
+    {
+        if (!function_exists('request') || !app()->bound('request')) {
+            return [];
+        }
+
+        $request = request();
+        $session = $request->hasSession() ? $request->session() : null;
+
+        if ($session === null) {
+            return [];
+        }
+
+        $account = (array) $session->get('taikhoan', []);
+        $permissions = (array) $session->get('quyen', []);
+        $accountId = (int) ($account['MaTK'] ?? $session->get('MaTK', 0));
+        $role = trim((string) ($account['VaiTro'] ?? $account['role_name'] ?? ''));
+
+        $headers = [];
+        if ($accountId > 0) {
+            $headers['X-Account-Id'] = (string) $accountId;
+        }
+        if ($role !== '') {
+            $headers['X-Account-Role'] = $role;
+        }
+
+        $permissions = array_values(array_filter(array_map(static fn ($v) => trim((string) $v), $permissions)));
+        if ($permissions !== []) {
+            $headers['X-Account-Permissions'] = implode(',', $permissions);
+        }
+
+        return $headers;
+    }
+
     private function client(int $timeout = 10): \Illuminate\Http\Client\PendingRequest
     {
         return Http::acceptJson()
+            ->withHeaders($this->accountContextHeaders())
             ->withToken($this->token())
             ->timeout($timeout);
     }
@@ -40,8 +157,13 @@ class InternalApiClient
 
     public function get(string $path, array $query = [], int $timeout = 10): array
     {
+        return $this->getForService(null, $path, $query, $timeout);
+    }
+
+    public function getForService(?string $service, string $path, array $query = [], int $timeout = 10): array
+    {
         try {
-            $response = $this->client($timeout)->get($this->baseUrl() . '/' . ltrim($path, '/'), $query);
+            $response = $this->client($timeout)->get($this->baseUrl($path, $service) . '/' . ltrim($path, '/'), $query);
             return $this->unwrap($response, $path);
         } catch (ConnectionException $e) {
             throw new RuntimeException("API connection failed [{$path}]: " . $e->getMessage(), 0, $e);
@@ -50,8 +172,13 @@ class InternalApiClient
 
     public function post(string $path, array $payload = [], int $timeout = 10): array
     {
+        return $this->postForService(null, $path, $payload, $timeout);
+    }
+
+    public function postForService(?string $service, string $path, array $payload = [], int $timeout = 10): array
+    {
         try {
-            $response = $this->client($timeout)->post($this->baseUrl() . '/' . ltrim($path, '/'), $payload);
+            $response = $this->client($timeout)->post($this->baseUrl($path, $service) . '/' . ltrim($path, '/'), $payload);
             return $this->unwrap($response, $path);
         } catch (ConnectionException $e) {
             throw new RuntimeException("API connection failed [{$path}]: " . $e->getMessage(), 0, $e);
@@ -60,8 +187,13 @@ class InternalApiClient
 
     public function put(string $path, array $payload = [], int $timeout = 10): array
     {
+        return $this->putForService(null, $path, $payload, $timeout);
+    }
+
+    public function putForService(?string $service, string $path, array $payload = [], int $timeout = 10): array
+    {
         try {
-            $response = $this->client($timeout)->put($this->baseUrl() . '/' . ltrim($path, '/'), $payload);
+            $response = $this->client($timeout)->put($this->baseUrl($path, $service) . '/' . ltrim($path, '/'), $payload);
             return $this->unwrap($response, $path);
         } catch (ConnectionException $e) {
             throw new RuntimeException("API connection failed [{$path}]: " . $e->getMessage(), 0, $e);
@@ -70,8 +202,13 @@ class InternalApiClient
 
     public function patch(string $path, array $payload = [], int $timeout = 10): array
     {
+        return $this->patchForService(null, $path, $payload, $timeout);
+    }
+
+    public function patchForService(?string $service, string $path, array $payload = [], int $timeout = 10): array
+    {
         try {
-            $response = $this->client($timeout)->patch($this->baseUrl() . '/' . ltrim($path, '/'), $payload);
+            $response = $this->client($timeout)->patch($this->baseUrl($path, $service) . '/' . ltrim($path, '/'), $payload);
             return $this->unwrap($response, $path);
         } catch (ConnectionException $e) {
             throw new RuntimeException("API connection failed [{$path}]: " . $e->getMessage(), 0, $e);
@@ -80,23 +217,19 @@ class InternalApiClient
 
     public function delete(string $path, int $timeout = 10): void
     {
+        $this->deleteForService(null, $path, $timeout);
+    }
+
+    public function deleteForService(?string $service, string $path, int $timeout = 10): void
+    {
         try {
-            $response = $this->client($timeout)->delete($this->baseUrl() . '/' . ltrim($path, '/'));
+            $response = $this->client($timeout)->delete($this->baseUrl($path, $service) . '/' . ltrim($path, '/'));
             $this->unwrap($response, $path);
         } catch (ConnectionException $e) {
             throw new RuntimeException("API connection failed [{$path}]: " . $e->getMessage(), 0, $e);
         }
     }
 
-    // ─── Paginator helper ─────────────────────────────────────────────────────
-
-    /**
-     * Call a paginate endpoint and reconstruct a LengthAwarePaginator
-     * that Blade templates can use directly (->links(), ->appends(), etc.).
-     *
-     * Expected API response shape:
-     *   { ok:true, data:[], total:N, per_page:N, current_page:N }
-     */
     public function paginate(string $path, array $payload = []): LengthAwarePaginator
     {
         $response = $this->post($path, $payload);

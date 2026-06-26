@@ -5,6 +5,24 @@
 @extends('layouts.app')
 
 @section('content')
+    <div class="context-help-wrap">
+        <details class="context-help">
+            <summary>
+                <span class="context-help-icon" aria-hidden="true">i</span>
+                <span>Hướng dẫn nhanh</span>
+            </summary>
+            <div class="context-help-panel">
+                <p class="context-help-title">Cách dùng chức năng Tuyển dụng</p>
+                <ol class="context-help-steps">
+                    <li>Tạo đợt tuyển mới với vị trí và số lượng rõ ràng.</li>
+                    <li>Vào <strong>Quản lý ứng viên</strong> để thêm ứng viên, sau đó gắn hồ sơ vào đợt tuyển phù hợp.</li>
+                    <li>Mở nút <strong>Hồ sơ</strong> của từng đợt để theo dõi trạng thái phỏng vấn và đánh giá.</li>
+                </ol>
+                <p class="context-help-note">Nếu bạn mới thao tác lần đầu, hãy đi theo đúng thứ tự 1 -> 2 -> 3 để tránh thiếu bước.</p>
+            </div>
+        </details>
+    </div>
+
     <section class="panel">
         <div class="toolbar toolbar-start" style="margin-bottom:12px;">
             @if (in_array('them_dot_tuyen', session('quyen', []), true))
@@ -50,13 +68,53 @@
                 </tr></thead>
                 <tbody>
                 @forelse ($campaigns as $campaign)
+                    @php
+                        $soLuongRaw = $campaign->SoLuong ?? null;
+                        $soHoSoRaw = $campaign->SoHoSo ?? null;
+                        $hasValidSoLuong = $soLuongRaw !== null && $soLuongRaw !== '' && is_numeric($soLuongRaw);
+                        $hasValidSoHoSo = $soHoSoRaw !== null && $soHoSoRaw !== '' && is_numeric($soHoSoRaw);
+                    @endphp
                     <tr>
                         <td>{{ $campaign->MaDTD }}</td>
-                        <td><strong>{{ $campaign->TenDotTuyenDung }}</strong></td>
-                        <td>{{ $campaign->ViTriTuyenDung }}</td>
-                        <td>{{ $campaign->SoLuong }}</td>
-                        <td>{{ $campaign->SoHoSo }}</td>
-                        <td>{{ $campaign->TrangThai }}</td>
+                        <td>
+                            @if (!empty($campaign->TenDotTuyenDung))
+                                <strong>{{ $campaign->TenDotTuyenDung }}</strong>
+                            @else
+                                <span class="field-status field-status-source">Thiếu dữ liệu nguồn tên đợt tuyển</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if (!empty($campaign->ViTriTuyenDung))
+                                {{ $campaign->ViTriTuyenDung }}
+                            @else
+                                <span class="field-status field-status-unassigned">Chưa được gán vị trí tuyển dụng</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if ($hasValidSoLuong)
+                                {{ (int) $soLuongRaw }}
+                            @elseif ($soLuongRaw === null || $soLuongRaw === '')
+                                <span class="field-status field-status-source">Thiếu dữ liệu nguồn số lượng</span>
+                            @else
+                                <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: số lượng</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if ($hasValidSoHoSo)
+                                {{ (int) $soHoSoRaw }}
+                            @elseif ($soHoSoRaw === null || $soHoSoRaw === '')
+                                <span class="field-status field-status-source">Thiếu dữ liệu nguồn hồ sơ</span>
+                            @else
+                                <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: hồ sơ</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if (!empty($campaign->TrangThai))
+                                {{ $campaign->TrangThai }}
+                            @else
+                                <span class="field-status field-status-source">Thiếu dữ liệu nguồn trạng thái</span>
+                            @endif
+                        </td>
                         <td>
                             <div class="button-row">
                             @if (in_array('xem_ho_so', session('quyen', []), true))
@@ -76,7 +134,16 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="muted">Không có dữ liệu tuyển dụng.</td></tr>
+                    <tr>
+                        <td colspan="7" class="muted">
+                            <div class="empty-state-note">
+                                <span>Không có đợt tuyển phù hợp với bộ lọc.</span>
+                                @if (in_array('them_dot_tuyen', session('quyen', []), true))
+                                    <a class="btn btn-secondary" href="{{ route('tuyendung.create') }}">Tạo đợt tuyển đầu tiên</a>
+                                @endif
+                            </div>
+                        </td>
+                    </tr>
                 @endforelse
                 </tbody>
             </table>

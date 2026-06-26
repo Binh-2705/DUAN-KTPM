@@ -42,9 +42,9 @@ class ReportController extends Controller
             $reportId = $this->reportService->create($payload);
 
             return redirect()->route('baocao.edit', ['report' => $reportId])
-                ->with('success', 'Da tao bao cao thanh cong.');
+                ->with('success', 'Đã tạo báo cáo thành công.');
         } catch (QueryException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the tao bao cao: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể tạo báo cáo: ' . $exception->getMessage()]);
         }
     }
 
@@ -64,9 +64,9 @@ class ReportController extends Controller
             $this->reportService->update($report, $payload);
 
             return redirect()->route('baocao.edit', ['report' => $report])
-                ->with('success', 'Da cap nhat bao cao thanh cong.');
+                ->with('success', 'Đã cập nhật báo cáo thành công.');
         } catch (QueryException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the cap nhat bao cao: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể cập nhật báo cáo: ' . $exception->getMessage()]);
         }
     }
 
@@ -76,9 +76,9 @@ class ReportController extends Controller
             $this->reportService->delete($report);
 
             return redirect()->route('baocao.index')
-                ->with('success', 'Da xoa bao cao thanh cong.');
+                ->with('success', 'Đã xóa báo cáo thành công.');
         } catch (QueryException $exception) {
-            return back()->withErrors(['form' => 'Khong the xoa bao cao.']);
+            return back()->withErrors(['form' => 'Không thể xóa báo cáo.']);
         }
     }
 

@@ -26,7 +26,7 @@ class EmployeeProfileBizController extends Controller
             ->first();
 
         if (!$row) {
-            return response()->json(['ok' => false, 'message' => 'Ho so khong ton tai.'], 404);
+            return response()->json(['ok' => false, 'message' => 'Hồ sơ không tồn tại.'], 404);
         }
         return response()->json(['ok' => true, 'data' => (array) $row]);
     }
@@ -57,7 +57,7 @@ class EmployeeProfileBizController extends Controller
         $reviewNote = (string) ($payload['review_note'] ?? '');
 
         if (!in_array($decision, ['approve', 'reject'], true)) {
-            return response()->json(['ok' => false, 'message' => 'Decision khong hop le.'], 422);
+            return response()->json(['ok' => false, 'message' => 'Quyết định không hợp lệ.'], 422);
         }
 
         DB::connection($this->conn())->transaction(function () use ($requestId, $decision, $reviewedBy, $reviewNote) {
@@ -65,7 +65,7 @@ class EmployeeProfileBizController extends Controller
                 ->where('id', $requestId)->lockForUpdate()->first();
 
             if (!$req || (string) $req->status_name !== 'pending') {
-                throw new \LogicException('Yeu cau khong ton tai hoac da xu ly.');
+                throw new \LogicException('Yêu cầu không tồn tại hoặc đã xử lý.');
             }
 
             if ($decision === 'approve') {
@@ -107,7 +107,7 @@ class EmployeeProfileBizController extends Controller
             ->first();
 
         if (!$row) {
-            return response()->json(['ok' => false, 'message' => 'Nhan vien khong ton tai.'], 404);
+            return response()->json(['ok' => false, 'message' => 'Nhân viên không tồn tại.'], 404);
         }
         return response()->json(['ok' => true, 'data' => (array) $row]);
     }

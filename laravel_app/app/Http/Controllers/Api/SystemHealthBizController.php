@@ -4,14 +4,22 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class SystemHealthBizController extends Controller
 {
     public function status(): JsonResponse
     {
-        $payload = $this->collectStatuses();
+        $ttlSeconds = max(5, (int) env('API_SYSTEM_HEALTH_CACHE_TTL', 20));
+        $payload = $this->rememberCache(
+            'api:system-health:status',
+            fn (): array => $this->collectStatuses(),
+            $ttlSeconds
+        );
 
         return response()->json([
             'ok' => true,
@@ -69,5 +77,21 @@ class SystemHealthBizController extends Controller
             'bot_url' => $botUrl,
             'failed' => $failed,
         ];
+    }
+
+    private function rememberCache(string $key, callable $resolver, int $ttlSeconds): array
+    {
+        try {
+            return Cache::remember($key, $ttlSeconds, $resolver);
+        } catch (Throwable $exception) {
+            Log::warning('System health cache remember failed', ['key' => $key, 'error' => $exception->getMessage()]);
+        }
+
+        try {
+            return Cache::store((string) env('API_LIST_CACHE_FALLBACK_STORE', 'file'))->remember($key, $ttlSeconds, $resolver);
+        } catch (Throwable $exception) {
+            Log::warning('System health fallback cache remember failed', ['key' => $key, 'error' => $exception->getMessage()]);
+            return $resolver();
+        }
     }
 }

@@ -14,7 +14,21 @@
             <span class="auth-title-badge">Khôi phục truy cập</span>
             <h2>Khôi phục mật khẩu</h2>
             <p>Xác minh thông tin nội bộ để đặt lại mật khẩu mà không cần quay về hệ thống cũ.</p>
-            @if ($errors->any())<div class="auth-alert auth-alert-error">{{ $errors->first() }}</div>@endif
+            @if ($errors->any())
+                <div class="auth-alert auth-alert-error">
+                    <span class="auth-alert-title">Không thể đặt lại mật khẩu</span>
+                    <span>{{ $errors->first() }}</span>
+                    <span class="auth-alert-hint">Đối chiếu lại mã nhân viên, ngày sinh và 4 số cuối điện thoại.</span>
+                    <span class="auth-alert-actions"><a href="{{ route('login.form') }}">Quay lại đăng nhập</a></span>
+                </div>
+            @endif
+            @if (session('success'))
+                <div class="auth-alert auth-alert-success">
+                    <span class="auth-alert-title">Đặt lại mật khẩu thành công</span>
+                    <span>{{ session('success') }}</span>
+                    <span class="auth-alert-hint">Bước kế tiếp: quay về trang đăng nhập bằng mật khẩu mới.</span>
+                </div>
+            @endif
             <form method="post" action="{{ route('password.forgot.submit') }}" class="auth-form">
                 @csrf
                 <div class="auth-grid-2">

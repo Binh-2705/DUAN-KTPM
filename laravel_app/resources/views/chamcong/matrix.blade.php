@@ -136,7 +136,7 @@
                 @empty
                     <tr>
                         <td colspan="{{ count($days) + 3 }}" style="text-align:center;padding:24px;color:#888">
-                            Không có dữ liệu chấm công tháng {{ $month }}/{{ $year }}
+                            Không có dữ liệu chấm công cho tháng {{ $month }}/{{ $year }}
                         </td>
                     </tr>
                 @endforelse
@@ -148,11 +148,11 @@
         <span><span class="cc-dilam">✓</span> X = Đi làm</span>
         <span><span class="cc-dimuon">M</span> M = Đi muộn</span>
         <span><span class="cc-nghiphep">P</span> P = Nghỉ phép</span>
-        <span><span class="cc-congtac">CT</span> C = Công tác</span>
+        <span><span class="cc-congtac">CT</span> CT = Công tác</span>
         <span><span class="cc-le">L</span> L = Nghỉ lễ</span>
-        <span><span class="cc-nkl">NKL</span> N = Nghỉ KL</span>
+        <span><span class="cc-nkl">NKL</span> NKL = Nghỉ không lương</span>
         @if ($canCreate)
-            <span style="color:#888;font-style:italic">· Bấm ô để chỉnh sửa ngay trên bảng</span>
+            <span style="color:#888;font-style:italic">· Bấm ô để chỉnh sửa trực tiếp trên bảng</span>
         @endif
     </div>
 </section>

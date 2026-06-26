@@ -49,42 +49,108 @@
                             ?? data_get($candidate, 'ma_uv')
                             ?? data_get($candidate, 'id')
                             ?? data_get($candidate, 'MaUngVien');
-                        $name = data_get($candidate, 'HoTen', 'N/A');
+                        $name = data_get($candidate, 'HoTen');
                         $birthDate = data_get($candidate, 'NgaySinh');
+                        $birthDateTs = $birthDate ? strtotime((string) $birthDate) : false;
                         $email = data_get($candidate, 'Email');
                         $phone = data_get($candidate, 'DienThoai');
                         $degree = data_get($candidate, 'TrinhDo');
                         $cvFile = data_get($candidate, 'FileCV');
-                        $score = (int) data_get($candidate, 'DiemCV', 0);
-                        $candidateStatus = $score >= 8 ? 'Rất tiềm năng' : ($score >= 6 ? 'Khá' : 'Cần xem lại');
+                        $scoreRaw = data_get($candidate, 'DiemCV');
+                        $hasValidScore = $scoreRaw !== null && $scoreRaw !== '' && is_numeric($scoreRaw);
+                        $score = $hasValidScore ? (int) $scoreRaw : 0;
+                        $candidateStatus = $hasValidScore
+                            ? ($score >= 8 ? 'Rất tiềm năng' : ($score >= 6 ? 'Khá' : 'Cần xem lại'))
+                            : 'Dữ liệu không hợp lệ';
                         $scoreClass = $score >= 8 ? 'score-high' : ($score >= 6 ? 'score-mid' : 'score-low');
                     @endphp
                     <tr @if($score >= 8) style="background:#edf8ef;" @endif>
-                        <td>{{ $candidateId }}</td>
-                        <td>{{ $name }}</td>
-                        <td>{{ $birthDate ?: 'N/A' }}</td>
-                        <td>{{ $email ?: 'Chưa có email' }}</td>
-                        <td>{{ $phone ?: 'Chưa có số điện thoại' }}</td>
-                        <td>{{ $degree ?: 'Chưa cập nhật' }}</td>
+                        <td>
+                            @if (!empty($candidateId))
+                                {{ $candidateId }}
+                            @else
+                                <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: thiếu mã ứng viên</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if (!empty($name))
+                                {{ $name }}
+                            @else
+                                <span class="field-status field-status-source">Thiếu dữ liệu nguồn họ tên</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if ($birthDate === null || $birthDate === '')
+                                <span class="field-status field-status-source">Thiếu dữ liệu nguồn ngày sinh</span>
+                            @elseif ($birthDateTs === false)
+                                <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: ngày sinh</span>
+                            @else
+                                {{ date('d/m/Y', $birthDateTs) }}
+                            @endif
+                        </td>
+                        <td>
+                            @if (!empty($email))
+                                {{ $email }}
+                            @else
+                                <span class="field-status field-status-source">Thiếu dữ liệu nguồn email</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if (!empty($phone))
+                                {{ $phone }}
+                            @else
+                                <span class="field-status field-status-source">Thiếu dữ liệu nguồn số điện thoại</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if (!empty($degree))
+                                {{ $degree }}
+                            @else
+                                <span class="field-status field-status-source">Thiếu dữ liệu nguồn trình độ</span>
+                            @endif
+                        </td>
                         <td>
                             @if (!empty($cvFile))
                                 <a class="btn btn-secondary" href="{{ route('legacy.upload', ['path' => 'cv/' . ltrim((string) $cvFile, '/')]) }}" target="_blank">Xem CV</a>
                             @else
-                                <span class="muted">Chưa có CV</span>
+                                <span class="field-status field-status-source">Thiếu dữ liệu nguồn CV</span>
                             @endif
                         </td>
-                        <td><strong class="{{ $scoreClass ?? '' }}">{{ $score ?? 0 }}</strong></td>
-                        <td><strong class="{{ $scoreClass ?? '' }}">{{ $candidateStatus ?? '' }}</strong></td>
+                        <td>
+                            @if ($hasValidScore)
+                                <strong class="{{ $scoreClass ?? '' }}">{{ $score }}</strong>
+                            @elseif ($scoreRaw === null || $scoreRaw === '')
+                                <span class="field-status field-status-source">Thiếu dữ liệu nguồn điểm CV</span>
+                            @else
+                                <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: điểm CV</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if ($hasValidScore)
+                                <strong class="{{ $scoreClass ?? '' }}">{{ $candidateStatus }}</strong>
+                            @else
+                                <span class="field-status field-status-invalid">Không thể phân loại do điểm CV lỗi</span>
+                            @endif
+                        </td>
                         <td class="nowrap-cell">
                             @if (in_array('them_ho_so', $permissions, true) && !empty($candidateId))
                                 <a class="btn" href="{{ route('tuyendung.ungvien.apply', ['candidate' => $candidateId]) }}">Nộp hồ sơ</a>
                             @elseif (in_array('them_ho_so', $permissions, true))
-                                <span class="muted">Thiếu mã ứng viên</span>
+                                <span class="field-status field-status-invalid">Thiếu mã ứng viên, không thể nộp hồ sơ</span>
                             @endif
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="10" class="muted">Không có ứng viên phù hợp.</td></tr>
+                    <tr>
+                        <td colspan="10" class="muted">
+                            <div class="empty-state-note">
+                                <span>Không có ứng viên phù hợp với điều kiện tìm kiếm.</span>
+                                @if (in_array('them_ung_vien', $permissions, true))
+                                    <a class="btn btn-secondary" href="{{ route('tuyendung.ungvien.create') }}">Thêm ứng viên mới</a>
+                                @endif
+                            </div>
+                        </td>
+                    </tr>
                 @endforelse
                 </tbody>
             </table>

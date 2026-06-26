@@ -4,10 +4,35 @@
 
 @section('content')
     @if ($errors->any())
-        <div class="flash-alert error">
-            {{ $errors->first('form') ?: $errors->first() }}
+        <div class="flash-alert flash-error flash-inline">
+            <div class="flash-title">Không thể lưu nhân viên</div>
+            <div>{{ $errors->first('form') ?: $errors->first() }}</div>
+            <div class="flash-hint">Kiểm tra các trường đang báo lỗi bên dưới, sau đó lưu lại.</div>
+            <div class="flash-actions">
+                <a href="{{ route('nhanvien.index') }}" class="btn btn-secondary">Quay về danh sách</a>
+            </div>
         </div>
     @endif
+
+    <section class="panel experience-strip">
+        <div class="experience-strip-head">
+            <div>
+                <h2 class="experience-strip-title">{{ $mode === 'create' ? 'Onboarding thêm nhân viên' : 'Onboarding cập nhật nhân viên' }}</h2>
+                <p class="experience-strip-subtitle">Điền theo thứ tự để dữ liệu không bị thiếu ở các màn lương/chấm công.</p>
+            </div>
+            <div class="button-row">
+                <a href="{{ route('nhanvien.index') }}" class="btn btn-secondary">Danh sách nhân viên</a>
+                @if ($mode === 'edit' && !empty($employee['MaNV']))
+                    <a href="{{ route('luong.index', ['q' => $employee['MaNV']]) }}" class="btn btn-secondary">Kiểm tra bảng lương</a>
+                @endif
+            </div>
+        </div>
+        <ol class="experience-strip-steps">
+            <li>Điền đầy đủ Họ tên, Trạng thái và ít nhất một thông tin liên hệ.</li>
+            <li>Gán Phòng ban và Chức vụ để tránh cảnh báo "Chưa được gán" ở danh sách.</li>
+            <li>Chọn Bậc lương trước khi bàn giao sang quy trình tính lương.</li>
+        </ol>
+    </section>
 
     <section class="panel">
         <form method="post" action="{{ $mode === 'create' ? route('nhanvien.store') : route('nhanvien.update', ['employee' => $employee['MaNV']]) }}">

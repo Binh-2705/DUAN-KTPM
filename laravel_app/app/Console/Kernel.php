@@ -15,7 +15,20 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        // $schedule->command('inspire')->hourly();
+        $schedule->command('app:health-check')
+            ->everyFiveMinutes()
+            ->withoutOverlapping();
+
+        $schedule->command('queue:prune-failed --hours=168')
+            ->dailyAt('02:00');
+
+        $schedule->command('queue:retry all')
+            ->twiceDaily(3, 15)
+            ->withoutOverlapping();
+
+        $schedule->command('leave:seed-annual-balances')
+            ->yearlyOn(1, 1, '01:15')
+            ->withoutOverlapping();
     }
 
     /**
@@ -25,6 +38,8 @@ class Kernel extends ConsoleKernel
      */
     protected function commands()
     {
+        $this->load(__DIR__ . '/Commands');
+
         require base_path('routes/console.php');
     }
 }

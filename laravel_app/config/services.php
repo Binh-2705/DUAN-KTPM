@@ -34,4 +34,17 @@ return [
         'token' => env('SERVICE_GATEWAY_TOKEN'),
     ],
 
+    'internal_api' => [
+        'default_base_url' => env('INTERNAL_API_BASE_URL', rtrim((string) env('APP_URL', 'http://localhost'), '/') . '/api'),
+        'endpoints' => [
+            'hr' => env('HR_API_BASE_URL'),
+            'payroll' => env('PAYROLL_API_BASE_URL'),
+            'attendance' => env('ATTENDANCE_API_BASE_URL'),
+            'recruitment' => env('RECRUITMENT_API_BASE_URL'),
+            'training' => env('TRAINING_API_BASE_URL'),
+            'reporting' => env('REPORTING_API_BASE_URL'),
+            'chatbot' => env('CHATBOT_API_BASE_URL'),
+        ],
+    ],
+
 ];

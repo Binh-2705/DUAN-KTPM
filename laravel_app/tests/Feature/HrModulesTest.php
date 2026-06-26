@@ -68,4 +68,23 @@ class HrModulesTest extends TestCase
 
         $response->assertOk()->assertSee('Nhan Su');
     }
+
+    public function test_employee_delete_failure_redirects_back_with_form_error(): void
+    {
+        $this->mock(PermissionService::class, function ($mock) {
+            $mock->shouldReceive('hasPermission', 'hasPermissionFromCache')->andReturnTrue();
+        });
+
+        $this->mock(HrEmployeeService::class, function ($mock) {
+            $mock->shouldReceive('delete')->once()->with(980034)->andThrow(new \RuntimeException(
+                'API error [biz/employees/980034] HTTP 409: Nhân viên còn dữ liệu phân công nên không thể xóa.'
+            ));
+        });
+
+        $response = $this->from('/nhanvien')->withSession(['MaTK' => 3])->delete('/nhanvien/980034');
+
+        $response->assertRedirect('/nhanvien');
+        $response->assertSessionHasErrors(['form']);
+        $this->assertSame('Nhân viên còn dữ liệu phân công nên không thể xóa.', session('errors')->first('form'));
+    }
 }

@@ -3,9 +3,7 @@
 namespace Tests\Feature;
 
 use App\Services\AttendanceService;
-use App\Services\GenericResourceModuleService;
 use App\Services\PermissionService;
-use Illuminate\Support\Collection;
 use Tests\TestCase;
 
 class RemainingExportCompatibilityTest extends TestCase
@@ -26,24 +24,9 @@ class RemainingExportCompatibilityTest extends TestCase
         $this->assertStringContainsString('application/vnd.ms-excel', (string) $response->headers->get('content-type'));
     }
 
-    public function test_generic_module_export_excel_streams_rows(): void
+    public function test_positions_export_excel_route_is_disabled(): void
     {
-        $this->mock(PermissionService::class, fn ($mock) => $mock->shouldReceive('hasPermission', 'hasPermissionFromCache')->andReturnTrue());
-        $this->mock(GenericResourceModuleService::class, function ($mock) {
-            $mock->shouldReceive('exportRows')->once()->with('positions', [])->andReturn([
-                'meta' => [
-                    'module' => config('laravel_resource_modules.positions'),
-                    'resource' => ['columns' => []],
-                ],
-                'columns' => ['MaCV', 'TenCV'],
-                'rows' => new Collection([
-                    ['MaCV' => 1, 'TenCV' => 'Truong phong'],
-                ]),
-            ]);
-        });
-
         $response = $this->withSession(['MaTK' => 3])->get('/positions/export-excel');
-        $response->assertOk();
-        $this->assertStringContainsString('application/vnd.ms-excel', (string) $response->headers->get('content-type'));
+        $response->assertStatus(404);
     }
 }

@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Database\Query\Builder;
+use App\Models\PayrollRecord;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 class PayrollBizController extends Controller
 {
@@ -27,57 +29,50 @@ class PayrollBizController extends Controller
 
     private function baseQuery(): Builder
     {
-        return DB::connection($this->conn())
-            ->table('bangluong as bl')
-            ->join('nhanvien as nv', 'nv.MaNV', '=', 'bl.MaNV')
-            ->select([
-                'bl.MaBL', 'bl.MaNV', 'bl.Thang', 'bl.Nam',
-                'bl.LuongCoSo', 'bl.HeSoLuong', 'bl.HeSoChucVu',
-                'bl.PhuCap', 'bl.Thuong', 'bl.Phat', 'bl.BaoHiem',
-                'bl.TongLuong', 'bl.TrangThai', 'bl.NgayTinh', 'nv.HoTen',
-            ]);
+        return PayrollRecord::query()->withEmployeeContext();
     }
 
     public function paginate(Request $request): JsonResponse
     {
+        $this->authorizeIfAuthenticated($request, 'viewAny', PayrollRecord::class);
+
         $filters = (array) $request->input('filters', []);
         $perPage = max(1, min((int) $request->input('perPage', 15), 100));
         $page    = max(1, (int) $request->input('page', 1));
 
         $query = $this->baseQuery()
-            ->when(!empty($filters['ma_nv']), fn (Builder $q) => $q->where('bl.MaNV', (int) $filters['ma_nv']))
-            ->when(!empty($filters['q']), function (Builder $q) use ($filters) {
-                $kw = trim((string) $filters['q']);
-                $q->where(fn (Builder $i) => $i->where('nv.HoTen', 'like', "%{$kw}%")->orWhere('bl.MaNV', 'like', "%{$kw}%"));
-            })
-            ->when(!empty($filters['month']), fn (Builder $q) => $q->where('bl.Thang', (int) $filters['month']))
-            ->when(!empty($filters['year']),  fn (Builder $q) => $q->where('bl.Nam',   (int) $filters['year']))
-            ->when(!empty($filters['status']), fn (Builder $q) => $q->where('bl.TrangThai', $filters['status']))
-            ->orderByDesc('bl.Nam')->orderByDesc('bl.Thang')->orderBy('bl.MaNV');
+            ->applyFilters($filters)
+            ->sortDefault();
 
         $total = (clone $query)->count();
-        $data  = $query->forPage($page, $perPage)->get()->map(fn ($r) => (array) $r)->all();
+        $data  = $query->forPage($page, $perPage)->get()->map(fn ($r) => $r->toArray())->all();
 
         return response()->json(['ok' => true, 'data' => $data, 'total' => $total, 'per_page' => $perPage, 'current_page' => $page]);
     }
 
     public function show(int $id): JsonResponse
     {
+        $this->authorizeIfAuthenticated(request(), 'viewAny', PayrollRecord::class);
+
         $item = $this->baseQuery()->where('bl.MaBL', $id)->first();
         if (!$item) {
-            return response()->json(['ok' => false, 'message' => 'Bang luong khong ton tai.'], 404);
+            return response()->json(['ok' => false, 'message' => 'Bảng lương không tồn tại.'], 404);
         }
-        return response()->json(['ok' => true, 'data' => (array) $item]);
+        return response()->json(['ok' => true, 'data' => $item->toArray()]);
     }
 
     public function employeeOptions(): JsonResponse
     {
+        $this->authorizeIfAuthenticated(request(), 'viewAny', PayrollRecord::class);
+
         $opts = DB::connection($this->conn())->table('nhanvien')->orderBy('HoTen')->get(['MaNV', 'HoTen']);
         return response()->json(['ok' => true, 'data' => $opts]);
     }
 
     public function store(Request $request): JsonResponse
     {
+        $this->authorizeIfAuthenticated($request, 'create', PayrollRecord::class);
+
         $payload = (array) $request->json()->all();
         if (array_key_exists('TongLuong', $payload) && $payload['TongLuong'] !== null && $payload['TongLuong'] !== '') {
             $payload['TongLuong'] = round((float) $payload['TongLuong'], 0);
@@ -110,6 +105,8 @@ class PayrollBizController extends Controller
 
     public function update(Request $request, int $id): JsonResponse
     {
+        $this->authorizeIfAuthenticated($request, 'update', PayrollRecord::class);
+
         $payload = (array) $request->json()->all();
         if (array_key_exists('TongLuong', $payload) && $payload['TongLuong'] !== null && $payload['TongLuong'] !== '') {
             $payload['TongLuong'] = round((float) $payload['TongLuong'], 0);
@@ -121,6 +118,8 @@ class PayrollBizController extends Controller
 
     public function runMonthly(Request $request): JsonResponse
     {
+        $this->authorizeIfAuthenticated($request, 'runMonthly', PayrollRecord::class);
+
         $month = (int) $request->input('month', date('n'));
         $year  = (int) $request->input('year',  date('Y'));
 
@@ -138,6 +137,8 @@ class PayrollBizController extends Controller
 
     public function salaryComponents(Request $request): JsonResponse
     {
+        $this->authorizeIfAuthenticated($request, 'viewAny', PayrollRecord::class);
+
         $payload = $request->validate([
             'ma_nv' => ['required', 'integer', 'min:1'],
             'month' => ['required', 'integer', 'between:1,12'],
@@ -344,6 +345,8 @@ class PayrollBizController extends Controller
 
     public function export(Request $request): JsonResponse
     {
+        $this->authorizeIfAuthenticated($request, 'viewAny', PayrollRecord::class);
+
         $rows = DB::connection($this->conn())
             ->table('bangluong as bl')
             ->join('nhanvien as nv', 'nv.MaNV', '=', 'bl.MaNV')
@@ -363,8 +366,10 @@ class PayrollBizController extends Controller
         return response()->json(['data' => $rows]);
     }
 
-    public function lock(int $id): JsonResponse
+    public function lock(Request $request, int $id): JsonResponse
     {
+        $this->authorizeIfAuthenticated($request, 'lock', PayrollRecord::class);
+
         $affected = DB::connection($this->conn())
             ->table('bangluong')
             ->where('MaBL', $id)
@@ -377,8 +382,10 @@ class PayrollBizController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    public function unlock(int $id): JsonResponse
+    public function unlock(Request $request, int $id): JsonResponse
     {
+        $this->authorizeIfAuthenticated($request, 'unlock', PayrollRecord::class);
+
         $affected = DB::connection($this->conn())
             ->table('bangluong')
             ->where('MaBL', $id)
@@ -389,5 +396,19 @@ class PayrollBizController extends Controller
         }
 
         return response()->json(['ok' => true]);
+    }
+
+    private function authorizeIfAuthenticated(Request $request, string $ability, mixed $arguments): void
+    {
+        if ($request->user() !== null) {
+            $this->authorize($ability, $arguments);
+        }
+    }
+
+    private function authorizePermissionIfAuthenticated(Request $request, string $permission): void
+    {
+        if ($request->user() !== null) {
+            Gate::forUser($request->user())->authorize('permission', $permission);
+        }
     }
 }

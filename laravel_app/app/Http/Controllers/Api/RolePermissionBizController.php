@@ -119,7 +119,7 @@ class RolePermissionBizController extends Controller
         $conn  = DB::connection($this->conn());
         $role  = $conn->table('vaitro')->where('MaVaiTro', $id)->first();
         if (!$role) {
-            return response()->json(['ok' => false, 'message' => 'Vai tro khong ton tai.'], 404);
+            return response()->json(['ok' => false, 'message' => 'Vai trò không tồn tại.'], 404);
         }
 
         // Map role name -> default function names
@@ -129,7 +129,7 @@ class RolePermissionBizController extends Controller
 
         $roleName = (string) $role->TenVaiTro;
         if (!array_key_exists($roleName, $defaults)) {
-            return response()->json(['ok' => false, 'message' => 'Khong co bo quyen mac dinh cho vai tro nay.'], 404);
+            return response()->json(['ok' => false, 'message' => 'Không có bộ quyền mặc định cho vai trò này.'], 404);
         }
 
         $functionIds = $defaults[$roleName] === null

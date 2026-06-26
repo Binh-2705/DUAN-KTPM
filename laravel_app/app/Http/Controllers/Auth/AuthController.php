@@ -37,7 +37,7 @@ class AuthController extends Controller
 
         if (!$account || !password_verify($credentials['MatKhau'], (string) ($account['MatKhau'] ?? '')) || (($account['TrangThai'] ?? 'Hoạt động') !== 'Hoạt động')) {
             return back()
-                ->withErrors(['auth' => 'Sai ten dang nhap hoac mat khau'])
+                ->withErrors(['auth' => 'Sai tên đăng nhập hoặc mật khẩu'])
                 ->withInput(['TenDangNhap' => $credentials['TenDangNhap']]);
         }
 

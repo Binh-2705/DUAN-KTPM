@@ -1,10 +1,29 @@
 @php
     $hiddenColumns = array_map('strtolower', $moduleConfig['hidden_columns'] ?? []);
     $columns = collect($resourceConfig['columns'])->pluck('field')->filter(fn ($field) => $field !== '__resource_id' && !in_array(strtolower($field), $hiddenColumns, true))->take(8)->values();
+    $fieldLabels = (array) ($moduleConfig['field_labels'] ?? []);
+    $fieldValueLabels = (array) ($moduleConfig['field_value_labels'] ?? []);
     $disableFilter = (bool) ($moduleConfig['disable_filter'] ?? false);
     $disableExport = (bool) ($moduleConfig['disable_export'] ?? false);
     $hideActions = (bool) ($moduleConfig['hide_actions'] ?? false);
     $isSelfView = (bool) ($isSelfView ?? false);
+    $showLeaveApprovalProgress = $moduleKey === 'leave-requests';
+    $sessionPermissions = (array) session('quyen', []);
+    $hasPermission = static function ($permissionExpr) use ($sessionPermissions): bool {
+        $permissionExpr = trim((string) $permissionExpr);
+        if ($permissionExpr === '') {
+            return false;
+        }
+
+        $candidates = array_values(array_filter(array_map('trim', explode('|', $permissionExpr))));
+        foreach ($candidates as $candidate) {
+            if (in_array($candidate, $sessionPermissions, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    };
 @endphp
 <section class="panel">
     @if (!$disableFilter && !$isSelfView)
@@ -15,7 +34,7 @@
         </div>
         <div class="button-row">
             <button class="btn" type="submit">Lọc</button>
-            @if (!$disableExport && in_array($moduleConfig['permission']['view'], session('quyen', []), true))
+            @if (!$disableExport && $hasPermission($moduleConfig['permission']['view'] ?? ''))
                 <a class="btn btn-secondary" href="{{ route(($routeKey ?? $moduleKey) . '.export-excel', request()->only(['q'])) }}">Xuất Excel</a>
             @endif
             @if ($moduleKey === 'employee-profiles')
@@ -26,11 +45,19 @@
                     <a class="btn btn-secondary" href="{{ route('hosocanhan.review-requests') }}">Duyệt yêu cầu</a>
                 @endif
             @endif
-            @if (!($resourceConfig['read_only'] ?? false) && in_array($moduleConfig['permission']['create'], session('quyen', []), true))
+            @if (!($resourceConfig['read_only'] ?? false) && $hasPermission($moduleConfig['permission']['create'] ?? ''))
                 <a class="btn btn-secondary" href="{{ route(($routeKey ?? $moduleKey) . '.create') }}">Thêm mới</a>
             @endif
         </div>
     </form>
+    @endif
+
+    @if (($routeKey ?? $moduleKey) === 'quyphep' && Route::has('quyphep.seed-annual') && $hasPermission('sua_quyphep'))
+        <form method="post" action="{{ route('quyphep.seed-annual') }}" class="top-gap-sm">
+            @csrf
+            <input type="hidden" name="year" value="{{ date('Y') }}">
+            <button class="btn btn-secondary" type="submit">Khởi tạo quỹ phép năm</button>
+        </form>
     @endif
 </section>
 
@@ -40,8 +67,11 @@
             <thead>
                 <tr>
                     @foreach ($columns as $column)
-                        <th>{{ $column }}</th>
+                        <th>{{ $fieldLabels[$column] ?? $column }}</th>
                     @endforeach
+                    @if ($showLeaveApprovalProgress)
+                    <th>Tiến độ duyệt</th>
+                    @endif
                     @if (!$hideActions)
                     <th>Thao tác</th>
                     @endif
@@ -51,18 +81,27 @@
                 @forelse ($items as $item)
                     <tr>
                         @foreach ($columns as $column)
-                            <td>{{ data_get($item, $column) }}</td>
+                            @php
+                                $cellValue = data_get($item, $column);
+                                $displayValue = is_scalar($cellValue)
+                                    ? (($fieldValueLabels[$column][$cellValue] ?? $cellValue))
+                                    : $cellValue;
+                            @endphp
+                            <td>{{ $displayValue }}</td>
                         @endforeach
+                        @if ($showLeaveApprovalProgress)
+                            <td>{{ data_get($item, 'ApprovalProgress', '-') }}</td>
+                        @endif
                         @if (!$hideActions)
                         <td>
                             @if ($resourceConfig['read_only'] ?? false)
                                 <span class="muted">Chỉ xem</span>
                             @else
                                 <div class="button-row">
-                                @if ($moduleKey === 'employee-profiles' && in_array($moduleConfig['permission']['view'], session('quyen', []), true))
+                                @if ($moduleKey === 'employee-profiles' && $hasPermission($moduleConfig['permission']['view'] ?? ''))
                                     <a class="btn btn-secondary" href="{{ route('hosocanhan.show', ['profile' => data_get($item, '__resource_id')]) }}">Xem</a>
                                 @endif
-                                @if (in_array($moduleConfig['permission']['update'], session('quyen', []), true))
+                                @if ($hasPermission($moduleConfig['permission']['update'] ?? ''))
                                     <a class="btn btn-secondary" href="{{ route(($routeKey ?? $moduleKey) . '.edit', ['record' => data_get($item, '__resource_id')]) }}">Sửa</a>
                                     @if ($moduleKey === 'accounts')
                                         <form method="post" action="{{ route('taikhoan.reset-temporary', ['account' => data_get($item, '__resource_id')]) }}" class="inline-form" onsubmit="return confirm('Cấp mật khẩu tạm cho tài khoản này?');">
@@ -85,7 +124,7 @@
                                         <a class="btn btn-secondary" href="{{ route('hopdong.salary-history', ['contract' => data_get($item, '__resource_id')]) }}">Lịch sử lương</a>
                                     @endif
                                 @endif
-                                @if (in_array($moduleConfig['permission']['delete'], session('quyen', []), true))
+                                @if ($hasPermission($moduleConfig['permission']['delete'] ?? ''))
                                     <form method="post" action="{{ route(($routeKey ?? $moduleKey) . '.destroy', ['record' => data_get($item, '__resource_id')]) }}" class="inline-form" onsubmit="return confirm('Xóa bản ghi này?');">
                                         @csrf
                                         @method('DELETE')
@@ -99,7 +138,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="{{ $columns->count() + ($hideActions ? 0 : 1) }}" class="muted">Không có dữ liệu.</td>
+                        <td colspan="{{ $columns->count() + ($showLeaveApprovalProgress ? 1 : 0) + ($hideActions ? 0 : 1) }}" class="muted">Không có dữ liệu.</td>
                     </tr>
                 @endforelse
             </tbody>

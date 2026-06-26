@@ -3,6 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\Chatbot\CreateDraftRequest;
+use App\Http\Requests\Api\Chatbot\LogMessageRequest;
+use App\Http\Requests\Api\Chatbot\PendingDraftRequest;
+use App\Http\Requests\Api\Chatbot\UpdateDraftStatusRequest;
+use App\Http\Requests\Api\Chatbot\UpsertSessionRequest;
+use App\Http\Resources\Api\Chatbot\ChatbotSessionResource;
+use App\Services\LeaveRequestApprovalService;
 use DateTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -10,6 +17,10 @@ use Illuminate\Support\Facades\DB;
 
 class ChatbotBizController extends Controller
 {
+    public function __construct(
+        private LeaveRequestApprovalService $leaveRequestApprovalService,
+    ) {}
+
     private function conn(): string
     {
         return (string) config('service_registry.services.chatbot.connection', config('database.default'));
@@ -39,12 +50,12 @@ class ChatbotBizController extends Controller
             ->orderByDesc('cs.last_interaction_at');
 
         $total = DB::connection($this->conn())->table('chatbot_sessions')->count();
-        $rows  = (clone $query)->offset(($page - 1) * $perPage)->limit($perPage)->get()
-            ->map(fn ($r) => (array) $r)->all();
+        $rows = (clone $query)->offset(($page - 1) * $perPage)->limit($perPage)->get();
+        $data = ChatbotSessionResource::collection($rows)->resolve();
 
         return response()->json([
             'ok'           => true,
-            'data'         => $rows,
+            'data'         => $data,
             'total'        => $total,
             'per_page'     => $perPage,
             'current_page' => $page,
@@ -56,27 +67,24 @@ class ChatbotBizController extends Controller
         $session = DB::connection($this->conn())->table('chatbot_sessions')->where('id', $id)->first();
 
         if (!$session) {
-            return response()->json(['ok' => false, 'message' => 'Session khong ton tai.'], 404);
+            return response()->json(['ok' => false, 'message' => 'Phiên không tồn tại.'], 404);
         }
 
         return response()->json([
             'ok'      => true,
-            'session' => (array) $session,
+            'session' => (new ChatbotSessionResource($session))->resolve(),
             'messages' => DB::connection($this->conn())->table('chatbot_messages')->where('session_id', $id)->orderBy('created_at')->get()->map(fn ($r) => (array) $r)->all(),
             'drafts'   => DB::connection($this->conn())->table('chatbot_action_drafts')->where('session_id', $id)->orderByDesc('created_at')->get()->map(fn ($r) => (array) $r)->all(),
         ]);
     }
 
-    public function upsertSession(Request $request): JsonResponse
+    public function upsertSession(UpsertSessionRequest $request): JsonResponse
     {
-        $sessionKey = trim((string) $request->input('session_key', ''));
-        $maTk       = (int) $request->input('ma_tk', 0);
-        $username   = trim((string) $request->input('username', 'unknown'));
-        $roleName   = trim((string) $request->input('role_name', 'unknown'));
-
-        if ($sessionKey === '') {
-            return response()->json(['ok' => false, 'message' => 'session_key is required.'], 422);
-        }
+        $payload = $request->validated();
+        $sessionKey = trim((string) $payload['session_key']);
+        $maTk = (int) ($payload['ma_tk'] ?? 0);
+        $username = trim((string) ($payload['username'] ?? 'unknown'));
+        $roleName = trim((string) ($payload['role_name'] ?? 'unknown'));
 
         $conn = DB::connection($this->conn());
         $existing = $conn->table('chatbot_sessions')->where('session_key', $sessionKey)->first();
@@ -103,19 +111,16 @@ class ChatbotBizController extends Controller
         return response()->json(['ok' => true, 'id' => $id]);
     }
 
-    public function logMessage(Request $request): JsonResponse
+    public function logMessage(LogMessageRequest $request): JsonResponse
     {
-        $sessionId         = (int) $request->input('session_id', 0);
-        $role              = trim((string) $request->input('role_name', ''));
-        $content           = (string) $request->input('content', '');
-        $source            = trim((string) $request->input('source_name', ''));
-        $actions           = $request->input('actions', []);
-        $suggestions       = $request->input('suggestions', []);
-        $actionDraftToken  = $request->input('action_draft_token');
-
-        if ($sessionId <= 0 || $role === '') {
-            return response()->json(['ok' => false, 'message' => 'session_id and role_name are required.'], 422);
-        }
+        $payload = $request->validated();
+        $sessionId = (int) $payload['session_id'];
+        $role = trim((string) $payload['role_name']);
+        $content = (string) ($payload['content'] ?? '');
+        $source = trim((string) ($payload['source_name'] ?? ''));
+        $actions = $payload['actions'] ?? [];
+        $suggestions = $payload['suggestions'] ?? [];
+        $actionDraftToken = $payload['action_draft_token'] ?? null;
 
         DB::connection($this->conn())->table('chatbot_messages')->insert([
             'session_id'         => $sessionId,
@@ -131,15 +136,12 @@ class ChatbotBizController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    public function createDraft(Request $request): JsonResponse
+    public function createDraft(CreateDraftRequest $request): JsonResponse
     {
-        $sessionId  = (int) $request->input('session_id', 0);
-        $createdBy  = (int) $request->input('created_by', 0);
-        $draft      = $request->input('draft', []);
-
-        if ($sessionId <= 0 || $createdBy <= 0 || empty($draft)) {
-            return response()->json(['ok' => false, 'message' => 'session_id, created_by and draft are required.'], 422);
-        }
+        $payload = $request->validated();
+        $sessionId = (int) $payload['session_id'];
+        $createdBy = (int) $payload['created_by'];
+        $draft = (array) $payload['draft'];
 
         $token = bin2hex(random_bytes(16));
 
@@ -159,14 +161,11 @@ class ChatbotBizController extends Controller
         return response()->json(['ok' => true, 'token' => $token]);
     }
 
-    public function getPendingDraft(Request $request): JsonResponse
+    public function getPendingDraft(PendingDraftRequest $request): JsonResponse
     {
-        $token     = trim((string) $request->input('token', ''));
-        $accountId = (int) $request->input('account_id', 0);
-
-        if ($token === '' || $accountId <= 0) {
-            return response()->json(['ok' => false, 'message' => 'token and account_id are required.'], 422);
-        }
+        $payload = $request->validated();
+        $token = trim((string) $payload['token']);
+        $accountId = (int) $payload['account_id'];
 
         $draft = DB::connection($this->conn())
             ->table('chatbot_action_drafts')
@@ -183,12 +182,13 @@ class ChatbotBizController extends Controller
         return response()->json(['ok' => true, 'draft' => (array) $draft]);
     }
 
-    public function updateDraftStatus(Request $request, int $id): JsonResponse
+    public function updateDraftStatus(UpdateDraftStatusRequest $request, int $id): JsonResponse
     {
+        $validated = $request->validated();
         $data = array_filter([
-            'status_name' => $request->input('status_name'),
-            'confirmed'   => $request->input('confirmed'),
-            'executed_at' => $request->input('executed_at'),
+            'status_name' => $validated['status_name'] ?? null,
+            'confirmed'   => $validated['confirmed'] ?? null,
+            'executed_at' => $validated['executed_at'] ?? null,
         ], fn ($v) => $v !== null);
 
         if (empty($data)) {
@@ -214,32 +214,17 @@ class ChatbotBizController extends Controller
             }
 
             try {
-                $result = $connection->transaction(function () use ($connection, $leaveId) {
-                    $leave = $connection->table('nghiphep')->where('MaNP', $leaveId)->lockForUpdate()->first();
-                    if ($leave === null) {
-                        return ['ok' => false, 'message' => 'Không tìm thấy đơn nghỉ phép cần duyệt.'];
-                    }
-                    $status = trim((string) ($leave->TrangThai ?? ''));
-                    if ($status !== 'Chờ duyệt') {
-                        return ['ok' => false, 'message' => 'Đơn nghỉ phép không còn ở trạng thái Chờ duyệt.'];
-                    }
-                    $connection->table('nghiphep')->where('MaNP', $leaveId)->update([
-                        'TrangThai' => 'Đã duyệt',
-                        'NgayDuyet' => now()->toDateString(),
-                    ]);
-                    $cursor = strtotime((string) $leave->TuNgay);
-                    $end    = strtotime((string) $leave->DenNgay);
-                    while ($cursor !== false && $end !== false && $cursor <= $end) {
-                        $date = date('Y-m-d', $cursor);
-                        $connection->table('chamcong')->updateOrInsert(
-                            ['MaNV' => (int) $leave->MaNV, 'Ngay' => $date],
-                            ['TrangThai' => 'Nghi phep', 'GioVao' => null, 'GioRa' => null]
-                        );
-                        $cursor = strtotime('+1 day', $cursor);
-                    }
-                    return ['ok' => true, 'message' => 'Đã duyệt đơn nghỉ phép từ chatbot.', 'state_diff' => 'Trạng thái: ' . $status . ' -> Đã duyệt'];
-                });
-                return is_array($result) ? response()->json($result, $result['ok'] ? 200 : 422) : response()->json(['ok' => false, 'message' => 'Không thể duyệt.'], 500);
+                $result = $this->leaveRequestApprovalService->approve($leaveId, $request);
+
+                if (($result['ok'] ?? false) && ($result['pending'] ?? false)) {
+                    $result['message'] = 'Đã ghi nhận phê duyệt từ chatbot. ' . ($result['message'] ?? '');
+                }
+
+                if (($result['ok'] ?? false) && ($result['finalized'] ?? false)) {
+                    $result['message'] = 'Đã duyệt đơn nghỉ phép từ chatbot.';
+                }
+
+                return response()->json($result, (int) ($result['http_status'] ?? (($result['ok'] ?? false) ? 200 : 422)));
             } catch (\Throwable) {
                 return response()->json(['ok' => false, 'message' => 'Không thể duyệt đơn nghỉ phép từ chatbot.'], 500);
             }
@@ -250,19 +235,17 @@ class ChatbotBizController extends Controller
             if ($leaveId <= 0) {
                 return response()->json(['ok' => false, 'message' => 'Thiếu mã đơn nghỉ phép để từ chối.'], 422);
             }
-            $leave = $connection->table('nghiphep')->where('MaNP', $leaveId)->first();
-            if ($leave === null) {
-                return response()->json(['ok' => false, 'message' => 'Không tìm thấy đơn nghỉ phép.'], 404);
+
+            try {
+                $result = $this->leaveRequestApprovalService->reject($leaveId, $request);
+                if ($result['ok'] ?? false) {
+                    $result['message'] = 'Đã từ chối đơn nghỉ phép từ chatbot.';
+                }
+
+                return response()->json($result, (int) ($result['http_status'] ?? (($result['ok'] ?? false) ? 200 : 422)));
+            } catch (\Throwable) {
+                return response()->json(['ok' => false, 'message' => 'Không thể từ chối đơn nghỉ phép từ chatbot.'], 500);
             }
-            $status = trim((string) ($leave->TrangThai ?? ''));
-            if ($status !== 'Chờ duyệt') {
-                return response()->json(['ok' => false, 'message' => 'Đơn nghỉ phép không còn ở trạng thái Chờ duyệt.'], 422);
-            }
-            $connection->table('nghiphep')->where('MaNP', $leaveId)->update([
-                'TrangThai' => 'Từ chối',
-                'NgayDuyet' => now()->toDateString(),
-            ]);
-            return response()->json(['ok' => true, 'message' => 'Đã từ chối đơn nghỉ phép từ chatbot.', 'state_diff' => 'Trạng thái: ' . $status . ' -> Từ chối']);
         }
 
         if ($actionType === 'leave_create') {

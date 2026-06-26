@@ -42,7 +42,7 @@ class DepartmentBizController extends Controller
     {
         $item = DB::connection($this->conn())->table('phongban')->where('MaPB', $id)->first();
         if (!$item) {
-            return response()->json(['ok' => false, 'message' => 'Phong ban khong ton tai.'], 404);
+            return response()->json(['ok' => false, 'message' => 'Phòng ban không tồn tại.'], 404);
         }
         return response()->json(['ok' => true, 'data' => (array) $item]);
     }

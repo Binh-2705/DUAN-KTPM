@@ -258,6 +258,30 @@ body.app-body .main-content {
   line-height: 1.55;
 }
 
+.flash-title {
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+
+.flash-hint {
+  margin-top: 6px;
+  font-size: 13px;
+  opacity: 0.92;
+}
+
+.flash-actions {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.flash-actions .btn {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
 .flash-success {
   background: rgba(236, 252, 244, 0.95);
   color: #166534;
@@ -430,6 +454,39 @@ a.btn:hover {
 .main-content .panel textarea {
   min-height: 104px;
   resize: vertical;
+}
+
+.experience-strip {
+  border: 1px solid rgba(44, 106, 160, 0.18);
+  background: linear-gradient(180deg, rgba(241, 248, 255, 0.96), rgba(248, 252, 255, 0.94));
+}
+
+.experience-strip-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.experience-strip-title {
+  margin: 0;
+  font-size: 18px;
+  color: #173f63;
+}
+
+.experience-strip-subtitle {
+  margin: 6px 0 0;
+  color: #4d6580;
+  font-size: 14px;
+}
+
+.experience-strip-steps {
+  margin: 12px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  color: #23445f;
 }
 
 .form-group input:focus,

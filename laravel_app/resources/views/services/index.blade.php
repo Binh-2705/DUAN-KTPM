@@ -1,16 +1,16 @@
-@php $title = 'Bang dich vu' @endphp
-@php $subtitle = 'Theo doi va quan tri cac dich vu co so du lieu da duoc ket noi' @endphp
+@php $title = 'Bảng dịch vụ' @endphp
+@php $subtitle = 'Theo dõi và quản trị các dịch vụ cơ sở dữ liệu đã được kết nối' @endphp
 @extends('layouts.app')
 
 @section('content')
     <section class="panel">
         <div class="toolbar">
             <div>
-                <h2 class="no-top-margin">Danh muc dich vu</h2>
-                <p class="page-note">Moi dich vu duoc map den dung ket noi va tai nguyen, phuc vu giao dien va API tuong thich.</p>
+                <h2 class="no-top-margin">Danh mục dịch vụ</h2>
+                <p class="page-note">Mỗi dịch vụ được map đến đúng kết nối và tài nguyên, phục vụ giao diện và API tương thích.</p>
             </div>
             <div class="inline-actions">
-                <a class="btn btn-secondary" href="{{ route('dashboard') }}">Ve bang dieu khien</a>
+                <a class="btn btn-secondary" href="{{ route('dashboard') }}">Về bảng điều khiển</a>
             </div>
         </div>
     </section>
@@ -20,7 +20,7 @@
             <article class="panel console-card">
                 <span class="eyebrow">{{ $serviceName }}</span>
                 <h3 class="no-top-margin">{{ $serviceName }}</h3>
-                <div class="page-note">Ket noi: <strong>{{ $service['connection'] }}</strong></div>
+                <div class="page-note">Kết nối: <strong>{{ $service['connection'] }}</strong></div>
                 <div class="chip-list top-gap-lg">
                     @foreach ($service['resources'] as $resource)
                         <a class="chip-link" href="{{ route('services.show', ['service' => $serviceName, 'resource' => $resource]) }}">{{ $resource }}</a>

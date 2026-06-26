@@ -11,6 +11,8 @@ use Illuminate\Database\QueryException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View as ViewFacade;
@@ -45,6 +47,243 @@ class ResourceModuleController extends Controller
 
         $items = $this->modules->paginate($module, $filters);
         $items->appends($request->query());
+        $currentLeaveBalanceSummary = null;
+
+        if ($module === 'leave-requests') {
+            $requiredApprovals = max(1, (int) config('approval_workflows.leave_requests.required_approvals', 2));
+            $defaultEntitledDays = max(0, (int) config('approval_workflows.leave_requests.leave_balance.default_entitled_days', 12));
+            $deductibleTypes = (array) config('approval_workflows.leave_requests.leave_balance.deductible_types', ['Nghỉ phép năm']);
+            $connection = (string) config('service_registry.services.hr.connection', config('database.default'));
+            $hasLeaveBalanceTable = Schema::connection($connection)->hasTable('leave_balances');
+
+            $approvalCounts = [];
+            $approvalActionsByLeave = [];
+            $leaveBalanceMap = [];
+            if (Schema::connection($connection)->hasTable('leave_request_approval_actions')) {
+                $leaveIds = collect($items->items())
+                    ->pluck('MaNP')
+                    ->map(fn ($id) => (int) $id)
+                    ->filter(fn ($id) => $id > 0)
+                    ->unique()
+                    ->values();
+
+                if ($leaveIds->isNotEmpty()) {
+                    $approvalCounts = DB::connection($connection)
+                        ->table('leave_request_approval_actions')
+                        ->selectRaw('MaNP, COUNT(DISTINCT MaTK) as total')
+                        ->whereIn('MaNP', $leaveIds->all())
+                        ->where('ActionName', 'approved')
+                        ->groupBy('MaNP')
+                        ->pluck('total', 'MaNP')
+                        ->map(fn ($value) => (int) $value)
+                        ->all();
+
+                    $actions = DB::connection($connection)
+                        ->table('leave_request_approval_actions as lra')
+                        ->leftJoin('taikhoan as tk', 'lra.MaTK', '=', 'tk.MaTK')
+                        ->leftJoin('nhanvien as nv', 'tk.MaNV', '=', 'nv.MaNV')
+                        ->whereIn('lra.MaNP', $leaveIds->all())
+                        ->orderBy('lra.MaNP')
+                        ->orderBy('lra.created_at')
+                        ->get([
+                            'lra.MaNP',
+                            'lra.MaTK',
+                            'lra.ActionName',
+                            'lra.ApproverRole',
+                            'lra.created_at',
+                            'tk.TenDangNhap',
+                            'nv.HoTen',
+                        ]);
+
+                    foreach ($actions as $action) {
+                        $leaveId = (int) ($action->MaNP ?? 0);
+                        if ($leaveId <= 0) {
+                            continue;
+                        }
+
+                        $name = trim((string) ($action->HoTen ?? ''));
+                        if ($name === '') {
+                            $name = trim((string) ($action->TenDangNhap ?? ''));
+                        }
+                        if ($name === '') {
+                            $name = 'Tài khoản #' . (int) ($action->MaTK ?? 0);
+                        }
+
+                        $rawTime = (string) ($action->created_at ?? '');
+                        $timestamp = strtotime($rawTime);
+                        $timeLabel = $timestamp ? date('d/m/Y H:i', $timestamp) : '';
+
+                        $approvalActionsByLeave[$leaveId][] = [
+                            'action' => trim((string) ($action->ActionName ?? '')),
+                            'name' => $name,
+                            'role' => trim((string) ($action->ApproverRole ?? '')),
+                            'at' => $timeLabel,
+                        ];
+                    }
+                }
+            }
+
+            if ($hasLeaveBalanceTable) {
+                $employeeIds = collect($items->items())
+                    ->pluck('MaNV')
+                    ->map(fn ($id) => (int) $id)
+                    ->filter(fn ($id) => $id > 0)
+                    ->unique()
+                    ->values();
+
+                $years = collect($items->items())
+                    ->map(function ($item) {
+                        $timestamp = strtotime((string) ($item->TuNgay ?? ''));
+
+                        return (int) ($timestamp ? date('Y', $timestamp) : date('Y'));
+                    })
+                    ->filter(fn ($year) => $year > 0)
+                    ->unique()
+                    ->values();
+
+                if ($employeeIds->isNotEmpty() && $years->isNotEmpty()) {
+                    $balances = DB::connection($connection)
+                        ->table('leave_balances')
+                        ->whereIn('MaNV', $employeeIds->all())
+                        ->whereIn('Nam', $years->all())
+                        ->get(['MaNV', 'Nam', 'EntitledDays', 'UsedDays']);
+
+                    foreach ($balances as $balance) {
+                        $key = (int) ($balance->MaNV ?? 0) . '|' . (int) ($balance->Nam ?? 0);
+                        $leaveBalanceMap[$key] = [
+                            'entitled' => max(0, (int) ($balance->EntitledDays ?? 0)),
+                            'used' => max(0, (int) ($balance->UsedDays ?? 0)),
+                        ];
+                    }
+                }
+            }
+
+            $normalizeLeaveType = static function (string $value): string {
+                $ascii = Str::ascii($value);
+
+                return strtolower((string) preg_replace('/[^a-z0-9]/', '', $ascii));
+            };
+            $deductibleTypeMap = [];
+            foreach ($deductibleTypes as $type) {
+                $deductibleTypeMap[$normalizeLeaveType((string) $type)] = true;
+            }
+
+            $account = (array) session('taikhoan', []);
+            $currentEmployeeId = (int) ($account['MaNV'] ?? 0);
+            $currentYear = (int) date('Y');
+            if ($currentEmployeeId > 0) {
+                $summaryEntitled = $defaultEntitledDays;
+                $summaryUsed = 0;
+
+                if ($hasLeaveBalanceTable) {
+                    $summary = DB::connection($connection)
+                        ->table('leave_balances')
+                        ->where('MaNV', $currentEmployeeId)
+                        ->where('Nam', $currentYear)
+                        ->first(['EntitledDays', 'UsedDays']);
+
+                    if ($summary !== null) {
+                        $summaryEntitled = max(0, (int) ($summary->EntitledDays ?? $defaultEntitledDays));
+                        $summaryUsed = max(0, (int) ($summary->UsedDays ?? 0));
+                    }
+                }
+
+                $currentLeaveBalanceSummary = [
+                    'year' => $currentYear,
+                    'entitled_days' => $summaryEntitled,
+                    'used_days' => $summaryUsed,
+                    'remaining_days' => max(0, $summaryEntitled - $summaryUsed),
+                ];
+            }
+
+            $transformedItems = collect($items->items())->map(function ($item) use ($approvalCounts, $requiredApprovals, $approvalActionsByLeave, $leaveBalanceMap, $defaultEntitledDays, $normalizeLeaveType, $deductibleTypeMap) {
+                $status = trim((string) ($item->TrangThai ?? ''));
+                $leaveId = (int) ($item->MaNP ?? 0);
+                $approved = (int) ($approvalCounts[$leaveId] ?? 0);
+                $actions = $approvalActionsByLeave[$leaveId] ?? [];
+                $employeeId = (int) ($item->MaNV ?? 0);
+                $leaveYearTimestamp = strtotime((string) ($item->TuNgay ?? ''));
+                $leaveYear = (int) ($leaveYearTimestamp ? date('Y', $leaveYearTimestamp) : date('Y'));
+                $leaveTypeKey = $normalizeLeaveType((string) ($item->LoaiNghi ?? ''));
+                $isDeductible = isset($deductibleTypeMap[$leaveTypeKey]);
+
+                $balanceKey = $employeeId . '|' . $leaveYear;
+                $balance = $leaveBalanceMap[$balanceKey] ?? [
+                    'entitled' => $defaultEntitledDays,
+                    'used' => 0,
+                ];
+                $remainingDays = max(0, (int) $balance['entitled'] - (int) $balance['used']);
+
+                $approvedActions = [];
+                $rejectedAction = null;
+                foreach ($actions as $action) {
+                    if (($action['action'] ?? '') === 'approved') {
+                        $approvedActions[] = $action;
+                    }
+                    if (($action['action'] ?? '') === 'rejected' && $rejectedAction === null) {
+                        $rejectedAction = $action;
+                    }
+                }
+
+                if ($status === 'Đã duyệt') {
+                    $progressLabel = 'Hoàn tất ' . $requiredApprovals . '/' . $requiredApprovals;
+                } elseif ($status === 'Từ chối') {
+                    $progressLabel = 'Đã từ chối';
+                } elseif ($status === 'Chờ duyệt') {
+                    if ($approved > 0) {
+                        $progressLabel = 'Đang duyệt ' . min($approved, $requiredApprovals) . '/' . $requiredApprovals;
+                    } else {
+                        $progressLabel = 'Chờ bước 1/' . $requiredApprovals;
+                    }
+                } else {
+                    $progressLabel = '-';
+                }
+
+                $effectiveApproved = $status === 'Đã duyệt'
+                    ? $requiredApprovals
+                    : min($approved, $requiredApprovals);
+
+                $tooltipLines = ['Tiến độ hệ thống: ' . $effectiveApproved . '/' . $requiredApprovals];
+                if (count($approvedActions) > 0) {
+                    foreach ($approvedActions as $index => $action) {
+                        $rolePart = ($action['role'] ?? '') !== '' ? ' (' . $action['role'] . ')' : '';
+                        $timePart = ($action['at'] ?? '') !== '' ? ' - ' . $action['at'] : '';
+                        $tooltipLines[] = 'Bước ' . ($index + 1) . ': ' . ($action['name'] ?? 'Không rõ') . $rolePart . $timePart;
+                    }
+                } else {
+                    $tooltipLines[] = 'Chưa có người duyệt nào.';
+                }
+
+                if (is_array($rejectedAction)) {
+                    $rolePart = ($rejectedAction['role'] ?? '') !== '' ? ' (' . $rejectedAction['role'] . ')' : '';
+                    $timePart = ($rejectedAction['at'] ?? '') !== '' ? ' - ' . $rejectedAction['at'] : '';
+                    $tooltipLines[] = 'Từ chối bởi: ' . ($rejectedAction['name'] ?? 'Không rõ') . $rolePart . $timePart;
+                }
+
+                $item->ApprovalProgress = $progressLabel;
+                $item->ApprovalCount = $approved;
+                $item->RequiredApprovals = $requiredApprovals;
+                $item->ApprovalTooltip = implode("\n", $tooltipLines);
+                $item->RemainingLeaveDays = $remainingDays;
+                $item->RemainingLeaveLabel = $isDeductible ? ($remainingDays . ' ngày') : 'Không áp dụng';
+                $item->RemainingLeaveTooltip = 'Năm ' . $leaveYear . ': Đã dùng ' . (int) $balance['used'] . '/' . (int) $balance['entitled'] . ' ngày phép năm';
+
+                return $item;
+            })->values();
+
+            $items = new \Illuminate\Pagination\LengthAwarePaginator(
+                $transformedItems,
+                $items->total(),
+                $items->perPage(),
+                $items->currentPage(),
+                [
+                    'path' => $items->path(),
+                    'pageName' => 'page',
+                    'query' => $request->query(),
+                ]
+            );
+            $items->appends($request->query());
+        }
 
         return view($this->resolveModuleView($module, 'index'), [
             'moduleKey' => $module,
@@ -54,6 +293,7 @@ class ResourceModuleController extends Controller
             'items' => $items,
             'filters' => $request->only(['q']),
             'isSelfView' => isset($filters['ma_nv']),
+            'currentLeaveBalanceSummary' => $currentLeaveBalanceSummary,
         ]);
     }
 
@@ -70,6 +310,12 @@ class ResourceModuleController extends Controller
             if ($role === 'nhanvien' && ($account['MaNV'] ?? 0) > 0) {
                 $defaultRecord['MaNV'] = (int) $account['MaNV'];
             }
+        }
+
+        if ($module === 'leave-balances') {
+            $defaultRecord['Nam'] = (int) date('Y');
+            $defaultRecord['EntitledDays'] = max(0, (int) config('approval_workflows.leave_requests.leave_balance.default_entitled_days', 12));
+            $defaultRecord['UsedDays'] = 0;
         }
 
         return view($this->resolveModuleView($module, 'form'), [
@@ -97,6 +343,13 @@ class ResourceModuleController extends Controller
             }
         }
 
+        if ($module === 'leave-balances') {
+            $balanceErrors = $this->validateLeaveBalancePayload($request, null);
+            if ($balanceErrors !== []) {
+                return back()->withInput()->withErrors($balanceErrors);
+            }
+        }
+
         try {
             $payload = $this->buildPayload($request, $meta['resource'], $meta['module'], false);
 
@@ -121,7 +374,7 @@ class ResourceModuleController extends Controller
             return redirect()->route("{$routeKey}.edit", ['record' => $recordId])
                 ->with('success', $successMsg);
         } catch (QueryException|LogicException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the tao ban ghi: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể tạo bản ghi: ' . $exception->getMessage()]);
         }
     }
 
@@ -186,10 +439,19 @@ class ResourceModuleController extends Controller
         foreach ($moduleConfig['field_lookups'] ?? [] as $field => $def) {
             $conn = (string) config("service_registry.services.{$def['service']}.connection", config('database.default'));
             try {
-                $rows = DB::connection($conn)
-                    ->table($def['table'])
-                    ->orderBy($def['label_col'])
-                    ->get([$def['value_col'], $def['label_col']]);
+                $cacheKey = sprintf(
+                    'field_lookup_%s_%s_%s_%s',
+                    $conn,
+                    (string) $def['table'],
+                    (string) $def['value_col'],
+                    (string) $def['label_col']
+                );
+                $rows = Cache::remember($cacheKey, 300, function () use ($conn, $def) {
+                    return DB::connection($conn)
+                        ->table($def['table'])
+                        ->orderBy($def['label_col'])
+                        ->get([$def['value_col'], $def['label_col']]);
+                });
                 $result[$field] = $rows->map(fn ($r) => [
                     'value' => $r->{$def['value_col']},
                     'label' => $r->{$def['label_col']},
@@ -262,6 +524,13 @@ class ResourceModuleController extends Controller
             }
         }
 
+        if ($module === 'leave-balances') {
+            $balanceErrors = $this->validateLeaveBalancePayload($request, $record);
+            if ($balanceErrors !== []) {
+                return back()->withInput()->withErrors($balanceErrors);
+            }
+        }
+
         try {
             $payload = $this->buildPayload($request, $meta['resource'], $meta['module'], true);
 
@@ -269,7 +538,7 @@ class ResourceModuleController extends Controller
                 $updated = $this->updateRecordDirectly($meta, $record, $payload);
                 if ($updated) {
                     return redirect()->route("{$routeKey}.edit", ['record' => $record])
-                        ->with('success', 'Da cap nhat ban ghi thanh cong.');
+                        ->with('success', 'Đã cập nhật bản ghi thành công.');
                 }
             }
 
@@ -281,19 +550,19 @@ class ResourceModuleController extends Controller
             }
 
             return redirect()->route("{$routeKey}.edit", ['record' => $record])
-                ->with('success', 'Da cap nhat ban ghi thanh cong.');
+                ->with('success', 'Đã cập nhật bản ghi thành công.');
         } catch (ModelNotFoundException $exception) {
             if ($module === 'assignments' && ctype_digit($record) && isset($payload) && is_array($payload)) {
                 $updated = $this->updateRecordDirectly($meta, $record, $payload);
                 if ($updated) {
                     return redirect()->route("{$routeKey}.edit", ['record' => $record])
-                        ->with('success', 'Da cap nhat ban ghi thanh cong.');
+                        ->with('success', 'Đã cập nhật bản ghi thành công.');
                 }
             }
 
-            return back()->withInput()->withErrors(['form' => 'Khong tim thay ban ghi de cap nhat.']);
+            return back()->withInput()->withErrors(['form' => 'Không tìm thấy bản ghi để cập nhật.']);
         } catch (QueryException|LogicException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the cap nhat ban ghi: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể cập nhật bản ghi: ' . $exception->getMessage()]);
         }
     }
 
@@ -338,9 +607,9 @@ class ResourceModuleController extends Controller
             $this->modules->delete($module, $record);
 
             return redirect()->route("{$routeKey}.index")
-                ->with('success', 'Da xoa ban ghi thanh cong.');
+                ->with('success', 'Đã xóa bản ghi thành công.');
         } catch (QueryException|LogicException $exception) {
-            return back()->withErrors(['form' => 'Khong the xoa ban ghi: ' . $exception->getMessage()]);
+            return back()->withErrors(['form' => 'Không thể xóa bản ghi: ' . $exception->getMessage()]);
         }
     }
 
@@ -362,7 +631,7 @@ class ResourceModuleController extends Controller
 
         $this->client->post("biz/insurances/{$record}/deactivate");
 
-        return redirect()->route('baohiem.index')->with('success', 'Da ngung bao hiem thanh cong.');
+        return redirect()->route('baohiem.index')->with('success', 'Đã ngừng bảo hiểm thành công.');
     }
 
     public function approveLeaveRequest(string $module, string $record): RedirectResponse
@@ -371,10 +640,11 @@ class ResourceModuleController extends Controller
 
         $result = $this->client->post("biz/leave-requests/{$record}/approve");
         $ok = (bool) ($result['ok'] ?? false);
+        $message = (string) ($result['message'] ?? 'Không thể duyệt đơn nghỉ phép.');
 
         return redirect()->route('nghiphep.index')->with(
             $ok ? 'success' : 'error',
-            $ok ? 'Da duyet don nghi phep thanh cong.' : (string) ($result['message'] ?? 'Khong the duyet don nghi phep.')
+            $ok ? $message : $message
         );
     }
 
@@ -382,9 +652,34 @@ class ResourceModuleController extends Controller
     {
         abort_unless($module === 'leave-requests', 404);
 
-        $this->client->post("biz/leave-requests/{$record}/reject");
+        $result = $this->client->post("biz/leave-requests/{$record}/reject");
+        $ok = (bool) ($result['ok'] ?? false);
+        $message = (string) ($result['message'] ?? 'Không thể từ chối đơn nghỉ phép.');
 
-        return redirect()->route('nghiphep.index')->with('success', 'Da tu choi don nghi phep thanh cong.');
+        return redirect()->route('nghiphep.index')->with($ok ? 'success' : 'error', $message);
+    }
+
+    public function seedAnnualLeaveBalances(Request $request, string $module): RedirectResponse
+    {
+        abort_unless($module === 'leave-balances', 404);
+
+        $year = (int) ($request->input('year', date('Y')));
+
+        try {
+            Artisan::call('leave:seed-annual-balances', [
+                '--year' => $year,
+            ]);
+
+            $output = trim((string) Artisan::output());
+            $message = $output !== ''
+                ? $output
+                : ('Đã khởi tạo quỹ phép năm ' . $year . '.');
+
+            return redirect()->route('quyphep.index')->with('success', $message);
+        } catch (\Throwable $e) {
+            return redirect()->route('quyphep.index')
+                ->with('error', 'Không thể khởi tạo quỹ phép năm: ' . $e->getMessage());
+        }
     }
 
     public function exportExcel(Request $request, string $module): StreamedResponse
@@ -435,6 +730,59 @@ class ResourceModuleController extends Controller
         }
 
         return null;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function validateLeaveBalancePayload(Request $request, ?string $recordId): array
+    {
+        $errors = [];
+
+        $employeeId = (int) $request->input('MaNV', 0);
+        $year = (int) $request->input('Nam', 0);
+        $entitled = (int) $request->input('EntitledDays', 0);
+        $used = (int) $request->input('UsedDays', 0);
+
+        if ($employeeId <= 0) {
+            $errors['MaNV'] = 'Vui lòng chọn nhân viên.';
+        }
+
+        if ($year < 2000 || $year > 2100) {
+            $errors['Nam'] = 'Năm không hợp lệ.';
+        }
+
+        if ($entitled < 0) {
+            $errors['EntitledDays'] = 'Tổng ngày phép phải lớn hơn hoặc bằng 0.';
+        }
+
+        if ($used < 0) {
+            $errors['UsedDays'] = 'Số ngày đã sử dụng phải lớn hơn hoặc bằng 0.';
+        }
+
+        if ($entitled < $used) {
+            $errors['EntitledDays'] = 'Tổng ngày phép không được nhỏ hơn số ngày đã sử dụng.';
+        }
+
+        if ($errors !== []) {
+            return $errors;
+        }
+
+        $connection = (string) config('service_registry.services.hr.connection', config('database.default'));
+        $duplicateQuery = DB::connection($connection)
+            ->table('leave_balances')
+            ->where('MaNV', $employeeId)
+            ->where('Nam', $year);
+
+        if ($recordId !== null && ctype_digit($recordId)) {
+            $duplicateQuery->where('id', '!=', (int) $recordId);
+        }
+
+        if ($duplicateQuery->exists()) {
+            $errors['MaNV'] = 'Nhân viên này đã có quỹ phép cho năm đã chọn.';
+        }
+
+        return $errors;
     }
 
     private function buildPayload(Request $request, array $resourceConfig, array $moduleConfig, bool $isUpdate): array

@@ -3,6 +3,29 @@
 @extends('layouts.app')
 
 @section('content')
+@if (session('success'))
+<section class="panel">
+    <div class="flash-alert flash-success flash-inline">
+        <div class="flash-title">Gia hạn hợp đồng thành công</div>
+        <div>{{ session('success') }}</div>
+        <div class="flash-hint">Bước kế tiếp: kiểm tra lịch sử lương và tình trạng hợp đồng mới.</div>
+        <div class="flash-actions">
+            <a class="btn btn-secondary" href="{{ route('hopdong.index') }}">Về danh sách hợp đồng</a>
+        </div>
+    </div>
+</section>
+@endif
+
+@if ($errors->any())
+<section class="panel">
+    <div class="flash-alert flash-error flash-inline">
+        <div class="flash-title">Không thể gia hạn hợp đồng</div>
+        <div>{{ $errors->first() }}</div>
+        <div class="flash-hint">Kiểm tra ngày bắt đầu/kết thúc và số hợp đồng mới trước khi thử lại.</div>
+    </div>
+</section>
+@endif
+
 <section class="panel">
     <div class="muted">Hợp đồng gốc</div>
     <div class="metric-strong top-gap-sm">{{ $contract['SoHopDong'] }} · {{ $contract['HoTen'] }}</div>

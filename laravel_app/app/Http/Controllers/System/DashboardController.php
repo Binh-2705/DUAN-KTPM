@@ -91,14 +91,14 @@ class DashboardController extends Controller
     private function buildMetricCards(array $metrics, array $permissions): array
     {
         $cards = [
-            ['permission' => 'xem_nhanvien', 'label' => 'Nhan vien', 'value' => $metrics['employees'] ?? 0],
-            ['permission' => 'xem_phongban', 'label' => 'Phong ban', 'value' => $metrics['departments'] ?? 0],
-            ['permission' => 'xem_chamcong', 'label' => 'Cham cong thang nay', 'value' => $metrics['attendanceThisMonth'] ?? 0],
-            ['permission' => 'xem_luong', 'label' => 'Bang luong thang nay', 'value' => $metrics['payrollThisMonth'] ?? 0],
-            ['permission' => 'xem_dot_tuyen', 'label' => 'Dot tuyen dang mo', 'value' => $metrics['activeRecruitmentCampaigns'] ?? 0],
-            ['permission' => 'xem_khoa_dao_tao', 'label' => 'Khoa dao tao dang chay', 'value' => $metrics['activeTrainingCourses'] ?? 0],
-            ['permission' => 'xem_baocao', 'label' => 'Bao cao', 'value' => $metrics['reports'] ?? 0],
-            ['permission' => 'su_dung_chatbot', 'label' => 'Luot tro chuyen chatbot', 'value' => $metrics['chatbotSessions'] ?? 0],
+            ['permission' => 'xem_nhanvien', 'label' => 'Nhân viên', 'value' => $metrics['employees'] ?? 0],
+            ['permission' => 'xem_phongban', 'label' => 'Phòng ban', 'value' => $metrics['departments'] ?? 0],
+            ['permission' => 'xem_chamcong', 'label' => 'Chấm công tháng này', 'value' => $metrics['attendanceThisMonth'] ?? 0],
+            ['permission' => 'xem_luong', 'label' => 'Bảng lương tháng này', 'value' => $metrics['payrollThisMonth'] ?? 0],
+            ['permission' => 'xem_dot_tuyen', 'label' => 'Đợt tuyển đang mở', 'value' => $metrics['activeRecruitmentCampaigns'] ?? 0],
+            ['permission' => 'xem_khoa_dao_tao', 'label' => 'Khóa đào tạo đang chạy', 'value' => $metrics['activeTrainingCourses'] ?? 0],
+            ['permission' => 'xem_baocao', 'label' => 'Báo cáo', 'value' => $metrics['reports'] ?? 0],
+            ['permission' => 'su_dung_chatbot', 'label' => 'Lượt trò chuyện chatbot', 'value' => $metrics['chatbotSessions'] ?? 0],
         ];
 
         return array_values(array_filter($cards, fn (array $card) => in_array($card['permission'], $permissions, true)));
@@ -107,16 +107,16 @@ class DashboardController extends Controller
     private function buildModuleLinks(array $permissions): array
     {
         $links = [
-            ['permission' => 'xem_nhanvien', 'label' => 'Mo nhan vien', 'route' => route('nhanvien.index'), 'secondary' => false],
-            ['permission' => 'xem_phongban', 'label' => 'Mo phong ban', 'route' => route('phongban.index'), 'secondary' => true],
-            ['permission' => 'xem_chamcong', 'label' => 'Mo cham cong', 'route' => route('chamcong.index'), 'secondary' => true],
-            ['permission' => 'xem_luong', 'label' => 'Mo luong', 'route' => route('luong.index'), 'secondary' => true],
-            ['permission' => 'xem_dot_tuyen', 'label' => 'Mo tuyen dung', 'route' => route('tuyendung.index'), 'secondary' => true],
-            ['permission' => 'xem_khoa_dao_tao', 'label' => 'Mo dao tao', 'route' => route('daotao.index'), 'secondary' => true],
-            ['permission' => 'xem_baocao', 'label' => 'Mo bao cao', 'route' => route('baocao.index'), 'secondary' => true],
-            ['permission' => 'su_dung_chatbot', 'label' => 'Mo nhat ky chatbot', 'route' => route('chatbot.index'), 'secondary' => true],
-            ['permission' => 'xem_phanquyen', 'label' => 'Mo phan quyen', 'route' => route('phanquyen.index'), 'secondary' => true],
-            ['permission' => 'xem_phanquyen', 'label' => 'Mo bang dich vu', 'route' => route('services.index'), 'secondary' => true],
+            ['permission' => 'xem_nhanvien', 'label' => 'Mở nhân viên', 'route' => route('nhanvien.index'), 'secondary' => false],
+            ['permission' => 'xem_phongban', 'label' => 'Mở phòng ban', 'route' => route('phongban.index'), 'secondary' => true],
+            ['permission' => 'xem_chamcong', 'label' => 'Mở chấm công', 'route' => route('chamcong.index'), 'secondary' => true],
+            ['permission' => 'xem_luong', 'label' => 'Mở lương', 'route' => route('luong.index'), 'secondary' => true],
+            ['permission' => 'xem_dot_tuyen', 'label' => 'Mở tuyển dụng', 'route' => route('tuyendung.index'), 'secondary' => true],
+            ['permission' => 'xem_khoa_dao_tao', 'label' => 'Mở đào tạo', 'route' => route('daotao.index'), 'secondary' => true],
+            ['permission' => 'xem_baocao', 'label' => 'Mở báo cáo', 'route' => route('baocao.index'), 'secondary' => true],
+            ['permission' => 'su_dung_chatbot', 'label' => 'Mở nhật ký chatbot', 'route' => route('chatbot.index'), 'secondary' => true],
+            ['permission' => 'xem_phanquyen', 'label' => 'Mở phân quyền', 'route' => route('phanquyen.index'), 'secondary' => true],
+            ['permission' => 'xem_phanquyen', 'label' => 'Mở bảng dịch vụ', 'route' => route('services.index'), 'secondary' => true],
         ];
 
         return array_values(array_filter($links, fn (array $link) => in_array($link['permission'], $permissions, true)));
@@ -127,19 +127,19 @@ class DashboardController extends Controller
         $signals = [];
 
         if (in_array('su_dung_chatbot', $permissions, true)) {
-            $signals[] = ['label' => 'Tin nhan chatbot hom nay', 'value' => $metrics['chatbotMessagesToday'] ?? 0, 'note' => null];
-            $signals[] = ['label' => 'Draft chatbot dang cho', 'value' => $metrics['chatbotDraftsPending'] ?? 0, 'note' => 'Kiem tra cac thao tac AI dang cho xac nhan.'];
+            $signals[] = ['label' => 'Tin nhắn chatbot hôm nay', 'value' => $metrics['chatbotMessagesToday'] ?? 0, 'note' => null];
+            $signals[] = ['label' => 'Bản nháp chatbot đang chờ', 'value' => $metrics['chatbotDraftsPending'] ?? 0, 'note' => 'Kiểm tra các thao tác AI đang chờ xác nhận.'];
         }
 
         if (in_array('xem_dot_tuyen', $permissions, true)) {
-            $signals[] = ['label' => 'Dot tuyen dang mo', 'value' => $metrics['activeRecruitmentCampaigns'] ?? 0, 'note' => 'Theo doi cac dot can dong lich va xu ly ho so.'];
+            $signals[] = ['label' => 'Đợt tuyển đang mở', 'value' => $metrics['activeRecruitmentCampaigns'] ?? 0, 'note' => 'Theo dõi các đợt cần đóng lịch và xử lý hồ sơ.'];
         }
 
         if (in_array('xem_khoa_dao_tao', $permissions, true)) {
-            $signals[] = ['label' => 'Khoa dao tao dang chay', 'value' => $metrics['activeTrainingCourses'] ?? 0, 'note' => 'Rao soat tien do cac khoa dang dao tao.'];
+            $signals[] = ['label' => 'Khóa đào tạo đang chạy', 'value' => $metrics['activeTrainingCourses'] ?? 0, 'note' => 'Rà soát tiến độ các khóa đang đào tạo.'];
         }
 
-        $signals[] = ['label' => 'Quyen hien tai', 'value' => count($permissions), 'note' => null];
+        $signals[] = ['label' => 'Quyền hiện tại', 'value' => count($permissions), 'note' => null];
 
         return $signals;
     }

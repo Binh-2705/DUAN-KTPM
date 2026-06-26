@@ -11,7 +11,7 @@
             </article>
             <article class="detail-card settings-card">
                 <span class="eyebrow">Vai trò</span>
-                <strong>{{ $account['VaiTro'] ?? 'NhanVien' }}</strong>
+                <strong>{{ $account['VaiTro'] ?? 'Nhân viên' }}</strong>
             </article>
             <article class="detail-card settings-card">
                 <span class="eyebrow">Mã nhân viên</span>

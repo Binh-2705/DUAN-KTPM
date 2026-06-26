@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Hr;
 use App\Http\Controllers\Controller;
 
 use App\Services\HrEmployeeService;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Response;
@@ -24,12 +25,16 @@ class EmployeeController extends Controller
         $role = strtolower(trim((string) ($account['VaiTro'] ?? '')));
         $ownMaNV = (int) ($account['MaNV'] ?? 0);
 
-        // NhanVien can only see their own record
+        // Nhân viên chỉ có thể xem hồ sơ của chính mình
         if ($role === 'nhanvien' && $ownMaNV > 0) {
             $employees = $this->employeeService->paginate(['ma_nv' => $ownMaNV]);
         } else {
             $employees = $this->employeeService->paginate($request->only(['q', 'status', 'department']));
         }
+        /** @var LengthAwarePaginator $employees */
+        $employees->setCollection(
+            $employees->getCollection()->map(fn ($employee) => (object) $this->normalizeEmployeeListRow((array) $employee))
+        );
         $employees->appends($request->query());
 
         return view('nhanvien.index', [
@@ -101,9 +106,9 @@ class EmployeeController extends Controller
             });
 
             return redirect()->route('nhanvien.edit', ['employee' => $employeeId])
-                ->with('success', 'Da tao nhan vien thanh cong.');
+                ->with('success', 'Đã tạo nhân viên thành công.');
         } catch (QueryException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the tao nhan vien: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể tạo nhân viên: ' . $exception->getMessage()]);
         }
     }
 
@@ -113,7 +118,7 @@ class EmployeeController extends Controller
         $role = strtolower(trim((string) ($account['VaiTro'] ?? '')));
         $ownMaNV = (int) ($account['MaNV'] ?? 0);
 
-        // NhanVien can only edit their own record
+        // Nhân viên chỉ có thể chỉnh sửa thông tin của chính mình
         if ($role === 'nhanvien' && $ownMaNV !== $employee) {
             abort(403, 'Ban chi co the chinh sua thong tin cua chinh minh.');
         }
@@ -144,9 +149,9 @@ class EmployeeController extends Controller
             $this->employeeService->update($employee, $payload);
 
             return redirect()->route('nhanvien.edit', ['employee' => $employee])
-                ->with('success', 'Da cap nhat nhan vien thanh cong.');
+                ->with('success', 'Đã cập nhật nhân viên thành công.');
         } catch (QueryException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the cap nhat nhan vien: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể cập nhật nhân viên: ' . $exception->getMessage()]);
         }
     }
 
@@ -156,9 +161,17 @@ class EmployeeController extends Controller
             $this->employeeService->delete($employee);
 
             return redirect()->route('nhanvien.index')
-                ->with('success', 'Da xoa nhan vien thanh cong.');
+                ->with('success', 'Đã xóa nhân viên thành công.');
+        } catch (\RuntimeException $exception) {
+            $message = 'Không thể xóa nhân viên do còn dữ liệu liên quan.';
+
+            if (preg_match('/HTTP \d+: (.+)$/', $exception->getMessage(), $matches)) {
+                $message = (string) $matches[1];
+            }
+
+            return back()->withErrors(['form' => $message]);
         } catch (QueryException $exception) {
-            return back()->withErrors(['form' => 'Khong the xoa nhan vien do con du lieu lien quan.']);
+            return back()->withErrors(['form' => 'Không thể xóa nhân viên do còn dữ liệu liên quan.']);
         }
     }
 
@@ -205,5 +218,20 @@ class EmployeeController extends Controller
             'NgayVaoLam' => ['nullable', 'date'],
             'DiaChi' => ['nullable', 'string'],
         ]);
+    }
+
+    private function normalizeEmployeeListRow(array $row): array
+    {
+        return [
+            'MaNV' => (int) ($row['MaNV'] ?? 0),
+            'HoTen' => (string) ($row['HoTen'] ?? ''),
+            'GioiTinh' => (string) ($row['GioiTinh'] ?? ''),
+            'NgaySinh' => $row['NgaySinh'] ?? null,
+            'Email' => (string) ($row['Email'] ?? ''),
+            'DienThoai' => (string) ($row['DienThoai'] ?? ''),
+            'TenBac' => (string) ($row['TenBac'] ?? ''),
+            'TenPB' => (string) ($row['TenPB'] ?? ''),
+            'TrangThai' => (string) ($row['TrangThai'] ?? ''),
+        ];
     }
 }

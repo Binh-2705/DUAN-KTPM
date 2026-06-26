@@ -38,17 +38,17 @@
                         <td>
                             <form method="post" action="{{ route('hosocanhan.review-requests.resolve', ['requestId' => $request['id']]) }}" class="review-action-form">
                                 @csrf
-                                <textarea name="review_note" rows="2" placeholder="Ghi chu khi duyet hoac tu choi"></textarea>
+                                <textarea name="review_note" rows="2" placeholder="Ghi chú khi duyệt hoặc từ chối"></textarea>
                                 <div class="button-row">
-                                    <button class="btn" type="submit" name="decision" value="approve">Duyet</button>
-                                    <button class="btn btn-danger" type="submit" name="decision" value="reject">Tu choi</button>
+                                    <button class="btn" type="submit" name="decision" value="approve">Duyệt</button>
+                                    <button class="btn btn-danger" type="submit" name="decision" value="reject">Từ chối</button>
                                 </div>
                             </form>
                         </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5" class="muted">Khong co yeu cau dang cho duyet.</td>
+                        <td colspan="5" class="muted">Không có yêu cầu đang chờ duyệt.</td>
                     </tr>
                 @endforelse
             </tbody>

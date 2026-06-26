@@ -39,7 +39,7 @@ class ReportBizController extends Controller
     {
         $item = DB::connection($this->conn())->table('baocao')->where('MaBC', $id)->first();
         if (!$item) {
-            return response()->json(['ok' => false, 'message' => 'Bao cao khong ton tai.'], 404);
+            return response()->json(['ok' => false, 'message' => 'Báo cáo không tồn tại.'], 404);
         }
         return response()->json(['ok' => true, 'data' => (array) $item]);
     }

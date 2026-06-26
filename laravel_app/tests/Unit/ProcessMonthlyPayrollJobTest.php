@@ -2,9 +2,11 @@
 
 namespace Tests\Unit;
 
+use App\Events\MonthlyPayrollProcessed;
 use App\Jobs\ProcessMonthlyPayrollJob;
 use App\Services\PayrollService;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -24,6 +26,8 @@ class ProcessMonthlyPayrollJobTest extends TestCase
 
     public function test_job_handle_updates_cache_on_success(): void
     {
+        Event::fake();
+
         Cache::shouldReceive('put')->twice(); // processing + done
 
         $payrollService = $this->createMock(PayrollService::class);
@@ -36,6 +40,13 @@ class ProcessMonthlyPayrollJobTest extends TestCase
 
         $job = new ProcessMonthlyPayrollJob(4, 2026, 1);
         $job->handle($payrollService);
+
+        Event::assertDispatched(MonthlyPayrollProcessed::class, function (MonthlyPayrollProcessed $event): bool {
+            return $event->month === 4
+                && $event->year === 2026
+                && $event->processed === 100
+                && $event->triggeredBy === 1;
+        });
     }
 
     public function test_job_handle_updates_cache_on_failure(): void

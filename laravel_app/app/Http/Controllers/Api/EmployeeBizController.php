@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -71,7 +72,7 @@ class EmployeeBizController extends Controller
     {
         $item = $this->baseQuery()->where('nv.MaNV', $id)->first();
         if (!$item) {
-            return response()->json(['ok' => false, 'message' => 'Nhan vien khong ton tai.'], 404);
+            return response()->json(['ok' => false, 'message' => 'Nhân viên không tồn tại.'], 404);
         }
         return response()->json(['ok' => true, 'data' => (array) $item]);
     }
@@ -154,7 +155,28 @@ class EmployeeBizController extends Controller
 
     public function destroy(int $id): JsonResponse
     {
-        DB::connection($this->conn())->table('nhanvien')->where('MaNV', $id)->delete();
+        $conn = DB::connection($this->conn());
+
+        if ($conn->table('phancong')->where('MaNV', $id)->exists()) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Nhân viên còn dữ liệu phân công nên không thể xóa.',
+            ], 409);
+        }
+
+        try {
+            $deleted = $conn->table('nhanvien')->where('MaNV', $id)->delete();
+        } catch (QueryException $exception) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Không thể xóa nhân viên do còn dữ liệu liên quan.',
+            ], 409);
+        }
+
+        if ($deleted === 0) {
+            return response()->json(['ok' => false, 'message' => 'Nhân viên không tồn tại.'], 404);
+        }
+
         return response()->json(['ok' => true]);
     }
 

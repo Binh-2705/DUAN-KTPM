@@ -21,7 +21,7 @@ class AccountAdminController extends Controller
     {
         $record = $this->accountSecurityService->getById($account);
         if ($record === null) {
-            return redirect()->route('taikhoan.index')->withErrors('Khong tim thay tai khoan can cap lai mat khau.');
+            return redirect()->route('taikhoan.index')->withErrors('Không tìm thấy tài khoản cần cấp lại mật khẩu.');
         }
 
         $temporaryPassword = 'HRM' . strtoupper(substr(bin2hex(random_bytes(4)), 0, 8));
@@ -48,10 +48,10 @@ class AccountAdminController extends Controller
             ->with('success', "Đã cấp mật khẩu tạm cho <strong>{$username}</strong>: <strong>{$temporaryPassword}</strong> — vui lòng ghi lại và đưa cho nhân viên. Họ sẽ được yêu cầu đổi mật khẩu khi đăng nhập.");
     }
 
-    public function destroyLegacy(int $account): RedirectResponse
+    public function destroyLegacy(int $account): RedirectResponse //xóa tài khoản
     {
         $this->modules->delete('accounts', (string) $account);
 
-        return redirect()->route('taikhoan.index')->with('success', 'Da xoa tai khoan thanh cong.');
+        return redirect()->route('taikhoan.index')->with('success', 'Đã xóa tài khoản thành công.');
     }
 }

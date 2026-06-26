@@ -10,7 +10,7 @@
         <div>
             <div class="muted">Khóa đào tạo</div>
             <h3 class="top-gap-sm">{{ $course['TenKhoaDaoTao'] }}</h3>
-            <div class="muted">{{ $course['TuNgay'] }} đến {{ $course['DenNgay'] }} · {{ $course['DonViToChuc'] ?: 'Nội bộ' }}</div>
+            <div class="muted">{{ $course['TuNgay'] }} đến {{ $course['DenNgay'] }} · @if(!empty($course['DonViToChuc'])){{ $course['DonViToChuc'] }}@else<span class="field-status field-status-unassigned">Chưa được gán đơn vị tổ chức</span>@endif</div>
         </div>
         <div class="button-row spaced">
             <a class="btn btn-secondary" href="{{ route('daotao.edit', ['training' => $course['MaKDT']]) }}">Sửa khóa</a>
@@ -56,10 +56,24 @@
             </thead>
             <tbody>
                 @forelse ($participants as $participant)
+                    @php
+                        $maNv = $participant['MaNV'] ?? null;
+                        $hoTen = $participant['HoTen'] ?? null;
+                    @endphp
                     <tr>
                         <td>
-                            <strong>{{ $participant['HoTen'] }}</strong>
-                            <div class="muted">MãNV: {{ $participant['MaNV'] }}</div>
+                            @if (!empty($hoTen))
+                                <strong>{{ $hoTen }}</strong>
+                            @else
+                                <span class="field-status field-status-source">Thiếu dữ liệu nguồn họ tên</span>
+                            @endif
+                            <div class="muted">
+                                @if (!empty($maNv))
+                                    MãNV: {{ $maNv }}
+                                @else
+                                    <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: thiếu mã nhân viên</span>
+                                @endif
+                            </div>
                         </td>
                         <td>
                             <form method="post" action="{{ route('daotao.hocvien.ketqua', ['participant' => $participant['MaTGDT']]) }}" class="participants-form-grid">
@@ -81,7 +95,14 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5" class="muted">Chưa có nhân viên tham gia khóa đào tạo này.</td>
+                        <td colspan="5" class="muted">
+                            <div class="empty-state-note">
+                                <span>Chưa có dữ liệu nguồn học viên cho khóa đào tạo này.</span>
+                                @if (in_array('them_tham_gia_dao_tao', session('quyen', []), true))
+                                    <span class="muted-inline-note">Hãy thêm nhân viên vào khóa ở biểu mẫu phía trên.</span>
+                                @endif
+                            </div>
+                        </td>
                     </tr>
                 @endforelse
             </tbody>

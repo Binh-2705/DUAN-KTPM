@@ -401,6 +401,33 @@ veepn-guard,
     line-height: 1.45;
 }
 
+.auth-alert-title {
+    display: block;
+    font-weight: 800;
+    margin-bottom: 4px;
+}
+
+.auth-alert-hint {
+    display: block;
+    margin-top: 5px;
+    font-size: 12px;
+    opacity: 0.92;
+}
+
+.auth-alert-actions {
+    margin-top: 8px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.auth-alert-actions a {
+    color: inherit;
+    text-decoration: underline;
+    font-size: 12px;
+    font-weight: 700;
+}
+
 .auth-alert-error {
     color: var(--danger);
     background: #fff2f4;
@@ -411,6 +438,12 @@ veepn-guard,
     color: var(--success);
     background: #eefaf2;
     border: 1px solid #ccebd8;
+}
+
+.auth-alert-info {
+    color: #155e75;
+    background: #eef9ff;
+    border: 1px solid #cae9f6;
 }
 
 .back-link {

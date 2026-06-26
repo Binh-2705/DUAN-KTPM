@@ -15,19 +15,19 @@ class RolePermissionController extends Controller
     {
     }
 
-    public function index(): View
+    public function index(): View // xem danh sách vai trò và quyền
     {
         $data = $this->rolePermissionService->indexData();
 
         return view('phanquyen.index', [
-            'roles' => $data['roles'],
-            'groupOrder' => $data['groupOrder'],
-            'groupedFunctions' => $this->rolePermissionService->groupFunctions($data['functions']),
-            'permissionsByRole' => $data['permissionsByRole'],
+            'roles' => $data['roles'], // Danh sách vai trò
+            'groupOrder' => $data['groupOrder'], // Thứ tự nhóm chức năng
+            'groupedFunctions' => $this->rolePermissionService->groupFunctions($data['functions']), // Các chức năng được nhóm theo nhóm chức năng
+            'permissionsByRole' => $data['permissionsByRole'],// Các quyền được nhóm theo vai trò
         ]);
     }
 
-    public function showAccount(int $account): View
+    public function showAccount(int $account): View // xem chi tiết quyền của một tài khoản cụ thể
     {
         return view('phanquyen.detail', $this->rolePermissionService->accountDetail($account));
     }
@@ -41,15 +41,15 @@ class RolePermissionController extends Controller
 
         $this->rolePermissionService->updateRolePermissions($role, $validated['chucnang'] ?? []);
 
-        return redirect()->route('phanquyen.index')->with('success', 'Da cap nhat quyen cho vai tro.');
+        return redirect()->route('phanquyen.index')->with('success', 'Đã cập nhật quyền cho vai trò.');
     }
 
-    public function restoreDefaults(int $role): RedirectResponse
+    public function restoreDefaults(int $role): RedirectResponse // khôi phục quyền mặc định cho vai trò
     {
         if (!$this->rolePermissionService->restoreDefaultPermissions($role)) {
-            return redirect()->route('phanquyen.index')->withErrors('Khong tim thay bo quyen mac dinh cho vai tro.');
+            return redirect()->route('phanquyen.index')->withErrors('Không tìm thấy bộ quyền mặc định cho vai trò.');
         }
 
-        return redirect()->route('phanquyen.index')->with('success', 'Da khoi phuc quyen mac dinh cho vai tro.');
+        return redirect()->route('phanquyen.index')->with('success', 'Đã khôi phục quyền mặc định cho vai trò.');
     }
 }

@@ -835,6 +835,98 @@ canvas {
   background: #dbeafe;
 }
 
+.approval-progress-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.approval-progress-badge.is-pending {
+  color: #8a4b00;
+  background: #ffe4bf;
+}
+
+.approval-progress-badge.is-in-progress {
+  color: #0c4a6e;
+  background: #d8f2ff;
+}
+
+.approval-progress-badge.is-approved {
+  color: #0f5132;
+  background: #d1f4e2;
+}
+
+.approval-progress-badge.is-rejected {
+  color: #7f1d1d;
+  background: #fee2e2;
+}
+
+.approval-progress-badge.is-neutral {
+  color: #475569;
+  background: #e2e8f0;
+}
+
+.leave-balance-summary {
+  display: grid;
+  gap: 10px;
+}
+
+.leave-balance-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.leave-balance-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.leave-balance-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.leave-balance-badge.is-remaining {
+  color: #0f5132;
+  background: #d1f4e2;
+}
+
+.leave-balance-badge.is-used {
+  color: #0c4a6e;
+  background: #d8f2ff;
+}
+
+.leave-balance-badge.is-entitled {
+  color: #1e3a8a;
+  background: #dbeafe;
+}
+
+.leave-balance-badge.is-low {
+  color: #9a3412;
+  background: #ffedd5;
+}
+
+.leave-balance-badge.is-na {
+  color: #475569;
+  background: #e2e8f0;
+}
+
 .hoso-rule-box {
   margin-bottom: 2px;
   color: #334155;

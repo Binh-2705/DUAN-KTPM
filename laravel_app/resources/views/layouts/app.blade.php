@@ -48,21 +48,33 @@
     <link rel="stylesheet" href="{{ asset('assets/css/legacy-bridge.css') }}?v=20260410-1">
     <link rel="stylesheet" href="{{ asset('assets/css/sidebar.css') }}?v=20260410-1">
     <link rel="stylesheet" href="{{ asset('assets/css/dashboard.css') }}?v=20260410-1">
-    <link rel="stylesheet" href="{{ asset('assets/css/modules.css') }}?v=20260413-1">
+    <link rel="stylesheet" href="{{ asset('assets/css/modules.css') }}?v=20260622-3">
     <link rel="stylesheet" href="{{ asset('assets/css/chatbot-widget.css') }}?v=20260420-1">
 </head>
 <body class="app-body">
     @php
         $account = (array) session('taikhoan', []);
         $sessionPerms = (array) session('quyen', []);
-        // Refresh permissions live from DB/cache so newly granted rights show immediately
+        // Refresh permissions periodically instead of every request to reduce render overhead.
         $maTKLayout = (int) ($account['MaTK'] ?? 0);
         if ($maTKLayout > 0) {
             try {
-                $permissions = app(\App\Services\PermissionService::class)->getPermissionsByAccountId($maTKLayout);
-                // Sync back to session so middleware checks stay consistent
-                if ($permissions !== $sessionPerms) {
-                    request()->session()->put('quyen', $permissions);
+                $now = time();
+                $lastRefreshAt = (int) session('quyen_refreshed_at', 0);
+                $refreshInterval = 60;
+                $needsRefresh = ($now - $lastRefreshAt) >= $refreshInterval || empty($sessionPerms);
+
+                if ($needsRefresh) {
+                    $permissions = app(\App\Services\PermissionService::class)->getPermissionsByAccountId($maTKLayout);
+
+                    // Sync back to session so middleware checks stay consistent.
+                    if ($permissions !== $sessionPerms) {
+                        request()->session()->put('quyen', $permissions);
+                    }
+
+                    request()->session()->put('quyen_refreshed_at', $now);
+                } else {
+                    $permissions = $sessionPerms;
                 }
             } catch (\Throwable $e) {
                 $permissions = $sessionPerms;
@@ -87,9 +99,10 @@
         $canChamCong = in_array('xem_chamcong', $permissions, true);
         $canLuong = in_array('xem_luong', $permissions, true);
         $canNghiPhep = in_array('xem_nghiphep', $permissions, true);
+        $canQuyPhep = in_array('xem_quyphep', $permissions, true);
         $canBaoHiem = in_array('xem_baohiem', $permissions, true);
         $canKhenThuong = in_array('xem_khenthuong', $permissions, true);
-        $showCong = $canChamCong || $canLuong || $canNghiPhep || $canBaoHiem || $canKhenThuong;
+        $showCong = $canChamCong || $canLuong || $canNghiPhep || $canQuyPhep || $canBaoHiem || $canKhenThuong;
         $canPhongBan = in_array('xem_phongban', $permissions, true);
         $canChucVu = in_array('xem_chucvu', $permissions, true);
         $canNgachLuong = in_array('xem_ngachluong', $permissions, true);
@@ -99,22 +112,134 @@
         $showHeThong = $canPhongBan || $canChucVu || $canNgachLuong || $canBacLuong || $canTaiKhoan || $canPhanQuyen;
         $canBaoCao = in_array('xem_baocao', $permissions, true);
         $flashMessages = [];
+        $contextModule = null;
+        $experiencePanel = null;
+        $experienceActions = [];
+
+        $pushAction = function (array &$bucket, string $label, string $routeName, string $btnClass = 'btn btn-secondary') {
+            if (\Illuminate\Support\Facades\Route::has($routeName)) {
+                $bucket[] = [
+                    'label' => $label,
+                    'href' => route($routeName),
+                    'class' => $btnClass,
+                ];
+            }
+        };
+
+        if (request()->routeIs('chamcong.*', 'attendance.*')) {
+            $contextModule = 'attendance';
+            $experiencePanel = [
+                'title' => 'Bắt đầu nhanh với Chấm công',
+                'subtitle' => 'Đi theo 3 bước để giảm sai sót dữ liệu và thao tác nhanh hơn.',
+                'steps' => [
+                    'Lọc theo ngày hoặc nhân viên để kiểm tra đúng phạm vi dữ liệu.',
+                    'Rà các dòng đang báo Thiếu dữ liệu nguồn hoặc Dữ liệu không hợp lệ.',
+                    'Sửa bản ghi ngay tại dòng liên quan rồi kiểm tra lại bảng tháng.',
+                ],
+            ];
+            if ($canCreate) {
+                $pushAction($experienceActions, 'Thêm chấm công', 'chamcong.create');
+            }
+            if ($canChamCong) {
+                $pushAction($experienceActions, 'Xem bảng tháng', 'chamcong.matrix');
+            }
+        } elseif (request()->routeIs('luong.*', 'payroll.*')) {
+            $contextModule = 'payroll';
+            $experiencePanel = [
+                'title' => 'Bắt đầu nhanh với Bảng lương',
+                'subtitle' => 'Thao tác theo luồng để đảm bảo số liệu lương ổn định.',
+                'steps' => [
+                    'Chạy tính lương tháng trước khi rà soát chi tiết từng nhân viên.',
+                    'Ưu tiên xử lý các bản ghi thiếu trạng thái hoặc thiếu dữ liệu nguồn.',
+                    'Chỉ chốt lương sau khi đã kiểm tra thực nhận và tổng lương.',
+                ],
+            ];
+            if (in_array('tinh_luong_thang', $permissions, true)) {
+                $pushAction($experienceActions, 'Tạo bảng lương mới', 'luong.create');
+            }
+            if ($canLuong) {
+                $pushAction($experienceActions, 'Xem danh sách lương', 'luong.index');
+            }
+        } elseif (request()->routeIs('tuyendung.*', 'recruitment.*')) {
+            $contextModule = 'recruitment';
+            $experiencePanel = [
+                'title' => 'Bắt đầu nhanh với Tuyển dụng',
+                'subtitle' => 'Quy trình gợi ý giúp theo dõi hồ sơ mượt hơn cho người mới.',
+                'steps' => [
+                    'Tạo đợt tuyển và điền rõ vị trí cần tuyển.',
+                    'Thêm ứng viên trước, sau đó nộp hồ sơ vào đúng đợt tuyển.',
+                    'Theo dõi phỏng vấn và đánh giá để cập nhật trạng thái kịp thời.',
+                ],
+            ];
+            if (in_array('them_dot_tuyen', $permissions, true)) {
+                $pushAction($experienceActions, 'Thêm đợt tuyển', 'tuyendung.create');
+            }
+            if (in_array('xem_ung_vien', $permissions, true)) {
+                $pushAction($experienceActions, 'Mở danh sách ứng viên', 'tuyendung.ungvien.index');
+            }
+        } elseif (request()->routeIs('daotao.*', 'training.*')) {
+            $contextModule = 'training';
+            $experiencePanel = [
+                'title' => 'Bắt đầu nhanh với Đào tạo',
+                'subtitle' => 'Đi theo thứ tự để không bỏ sót học viên và kết quả.',
+                'steps' => [
+                    'Tạo khóa và xác nhận đủ thông tin đơn vị tổ chức, thời gian.',
+                    'Thêm học viên ngay sau khi tạo để khóa có dữ liệu tham gia.',
+                    'Cập nhật kết quả cuối khóa để hoàn thiện hồ sơ năng lực.',
+                ],
+            ];
+            if (in_array('them_khoa_dao_tao', $permissions, true)) {
+                $pushAction($experienceActions, 'Thêm khóa đào tạo', 'daotao.create');
+            }
+            if (in_array('xem_khoa_dao_tao', $permissions, true)) {
+                $pushAction($experienceActions, 'Mở danh sách khóa', 'daotao.index');
+            }
+        }
+
+        $flashBuilder = function (string $type, string $text) use ($contextModule, $experienceActions) {
+            $titles = [
+                'success' => 'Thao tác đã hoàn tất',
+                'error' => 'Thao tác chưa hoàn tất',
+                'info' => 'Thông báo hệ thống',
+            ];
+
+            $hintsByType = [
+                'success' => 'Bạn có thể tiếp tục bước kế tiếp để hoàn thành quy trình.',
+                'error' => 'Kiểm tra lại dữ liệu đang báo lỗi và thử lại thao tác.',
+                'info' => 'Xem kỹ nội dung thông báo để chọn hành động phù hợp.',
+            ];
+
+            $moduleHints = [
+                'attendance' => 'Nếu thiếu giờ vào/ra, mở bản ghi tương ứng để cập nhật nguồn chấm công.',
+                'payroll' => 'Nếu bảng lương bất thường, kiểm tra lại dữ liệu chấm công và trạng thái chốt.',
+                'recruitment' => 'Nếu thiếu hồ sơ hoặc lịch phỏng vấn, bổ sung ứng viên và trạng thái xử lý.',
+                'training' => 'Nếu thiếu học viên hoặc kết quả, cập nhật ngay trong danh sách tham gia.',
+            ];
+
+            return [
+                'type' => $type,
+                'text' => $text,
+                'title' => $titles[$type] ?? 'Thông báo',
+                'hint' => ($moduleHints[$contextModule] ?? $hintsByType[$type] ?? null),
+                'actions' => array_slice($experienceActions, 0, 2),
+            ];
+        };
 
         if (session('success')) {
-            $flashMessages[] = ['type' => 'success', 'text' => session('success')];
+            $flashMessages[] = $flashBuilder('success', (string) session('success'));
         }
         if (session('error')) {
-            $flashMessages[] = ['type' => 'error', 'text' => session('error')];
+            $flashMessages[] = $flashBuilder('error', (string) session('error'));
         }
         if (session('message')) {
-            $flashMessages[] = ['type' => 'info', 'text' => session('message')];
+            $flashMessages[] = $flashBuilder('info', (string) session('message'));
         }
         if (request()->query('msg')) {
-            $flashMessages[] = ['type' => 'info', 'text' => (string) request()->query('msg')];
+            $flashMessages[] = $flashBuilder('info', (string) request()->query('msg'));
         }
 
         $hrGroupOpen = request()->routeIs('employees.*', 'nhanvien.*') || request()->routeIs('employee-profiles.*', 'hosocanhan.*') || request()->routeIs('assignments.*', 'phancong.*') || request()->routeIs('contracts.*', 'hopdong.*') || request()->routeIs('recruitment.*', 'tuyendung.*') || request()->routeIs('training.*', 'daotao.*');
-        $benefitGroupOpen = request()->routeIs('attendance.*', 'chamcong.*') || request()->routeIs('payroll.*', 'luong.*') || request()->routeIs('leave-requests.*', 'nghiphep.*') || request()->routeIs('insurances.*', 'baohiem.*') || request()->routeIs('reward-records.*', 'khenthuong.*');
+        $benefitGroupOpen = request()->routeIs('attendance.*', 'chamcong.*') || request()->routeIs('payroll.*', 'luong.*') || request()->routeIs('leave-requests.*', 'nghiphep.*') || request()->routeIs('leave-balances.*', 'quyphep.*') || request()->routeIs('insurances.*', 'baohiem.*') || request()->routeIs('reward-records.*', 'khenthuong.*');
         $systemGroupOpen = request()->routeIs('departments.*', 'phongban.*') || request()->routeIs('positions.*', 'chucvu.*') || request()->routeIs('salary-bands.*', 'ngachluong.*') || request()->routeIs('salary-grades.*', 'bacluong.*') || request()->routeIs('accounts.*', 'taikhoan.*') || request()->routeIs('permission-matrix.*', 'phanquyen.*') || request()->routeIs('services.*') || request()->routeIs('system-health.*', 'systemhealth.*') || request()->routeIs('chatbot.*') || request()->routeIs('audit-logs.*', 'auditlog.*');
     @endphp
 
@@ -123,7 +248,18 @@
         <div class="flash-stack">
             @foreach ($flashMessages as $flash)
                 <div class="flash-alert flash-{{ $flash['type'] }}">
-                    {!! $flash['text'] !!}
+                    <div class="flash-title">{{ $flash['title'] }}</div>
+                    <div>{{ $flash['text'] }}</div>
+                    @if (!empty($flash['hint']))
+                        <div class="flash-hint">{{ $flash['hint'] }}</div>
+                    @endif
+                    @if (!empty($flash['actions']))
+                        <div class="flash-actions">
+                            @foreach ($flash['actions'] as $action)
+                                <a href="{{ $action['href'] }}" class="{{ $action['class'] }}">{{ $action['label'] }}</a>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
             @endforeach
         </div>
@@ -168,6 +304,7 @@
                             @if ($canChamCong)<li><a href="{{ route('chamcong.index') }}">Chấm công</a></li>@endif
                             @if ($canLuong)<li><a href="{{ route('luong.index') }}">Lương</a></li>@endif
                             @if (Route::has('nghiphep.index') && $canNghiPhep)<li><a href="{{ route('nghiphep.index') }}">Nghỉ phép</a></li>@endif
+                            @if (Route::has('quyphep.index') && $canQuyPhep)<li><a href="{{ route('quyphep.index') }}">Quỹ phép năm</a></li>@endif
                             @if (Route::has('baohiem.index') && $canBaoHiem)<li><a href="{{ route('baohiem.index') }}">Bảo hiểm</a></li>@endif
                             @if (Route::has('khenthuong.index') && $canKhenThuong)<li><a href="{{ route('khenthuong.index') }}">Khen thưởng</a></li>@endif
                         </ul>
@@ -289,6 +426,29 @@
                     </form>
                 </div>
             </div>
+
+            @if (!empty($experiencePanel))
+                <section class="panel experience-strip">
+                    <div class="experience-strip-head">
+                        <div>
+                            <h2 class="experience-strip-title">{{ $experiencePanel['title'] }}</h2>
+                            <p class="experience-strip-subtitle">{{ $experiencePanel['subtitle'] }}</p>
+                        </div>
+                        @if (!empty($experienceActions))
+                            <div class="button-row">
+                                @foreach ($experienceActions as $action)
+                                    <a href="{{ $action['href'] }}" class="{{ $action['class'] }}">{{ $action['label'] }}</a>
+                                @endforeach
+                            </div>
+                        @endif
+                    </div>
+                    <ol class="experience-strip-steps">
+                        @foreach (($experiencePanel['steps'] ?? []) as $step)
+                            <li>{{ $step }}</li>
+                        @endforeach
+                    </ol>
+                </section>
+            @endif
 
             <div class="page-stage">
                 @if ($errors->any() && !session('error'))

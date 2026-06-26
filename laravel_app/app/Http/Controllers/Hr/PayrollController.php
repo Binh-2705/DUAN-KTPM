@@ -11,6 +11,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -36,6 +37,10 @@ class PayrollController extends Controller
             : $request->only(['q', 'month', 'year', 'status']);
 
         $records = $this->payrollService->paginate($filters);
+        /** @var LengthAwarePaginator $records */
+        $records->setCollection(
+            $records->getCollection()->map(fn ($record) => (object) $this->normalizePayrollListRow((array) $record))
+        );
         $records->appends($request->query());
 
         return view('luong.index', [
@@ -62,9 +67,9 @@ class PayrollController extends Controller
             $payrollId = $this->payrollService->create($payload);
 
             return redirect()->route('luong.edit', ['payroll' => $payrollId])
-                ->with('success', 'Da tao bang luong thanh cong.');
+                ->with('success', 'Đã tạo bảng lương thành công.');
         } catch (QueryException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the tao bang luong: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể tạo bảng lương: ' . $exception->getMessage()]);
         }
     }
 
@@ -98,9 +103,9 @@ class PayrollController extends Controller
             $this->payrollService->update($payroll, $payload);
 
             return redirect()->route('luong.edit', ['payroll' => $payroll])
-                ->with('success', 'Da cap nhat bang luong thanh cong.');
+                ->with('success', 'Đã cập nhật bảng lương thành công.');
         } catch (QueryException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the cap nhat bang luong: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể cập nhật bảng lương: ' . $exception->getMessage()]);
         }
     }
 
@@ -396,5 +401,21 @@ class PayrollController extends Controller
         }
 
         return $payload;
+    }
+
+    private function normalizePayrollListRow(array $row): array
+    {
+        $totalSalary = (float) ($row['TongLuong'] ?? 0);
+
+        return [
+            'MaBL' => (int) ($row['MaBL'] ?? 0),
+            'MaNV' => (int) ($row['MaNV'] ?? 0),
+            'HoTen' => (string) ($row['HoTen'] ?? ''),
+            'Thang' => (int) ($row['Thang'] ?? 0),
+            'Nam' => (int) ($row['Nam'] ?? 0),
+            'TongLuong' => $totalSalary,
+            'ThucNhan' => $totalSalary,
+            'TrangThai' => (string) ($row['TrangThai'] ?? 'Chưa chốt'),
+        ];
     }
 }

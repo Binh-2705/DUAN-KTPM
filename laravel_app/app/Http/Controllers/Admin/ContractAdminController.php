@@ -28,7 +28,7 @@ class ContractAdminController extends Controller
         return view('hopdong.renew', ['contract' => $contractData]);
     }
 
-    public function renewStore(Request $request, int $contract): RedirectResponse
+    public function renewStore(Request $request, int $contract): RedirectResponse // gia hạn hợp đồng
     {
         $payload = $request->validate([
             'SoHopDong' => ['required', 'string', 'max:50'],
@@ -56,14 +56,14 @@ class ContractAdminController extends Controller
         return redirect()->route('hopdong.index')->with('success', 'Đã gia hạn hợp đồng thành công.');
     }
 
-    public function terminate(int $contract): RedirectResponse
+    public function terminate(int $contract): RedirectResponse // chấm dứt hợp đồng
     {
         $this->contracts->terminateContract($contract);
 
-        return redirect()->route('hopdong.index')->with('success', 'Da cham dut hop dong.');
+        return redirect()->route('hopdong.index')->with('success', 'Đã chấm dứt hợp đồng.');
     }
 
-    public function salaryHistory(int $contract): View
+    public function salaryHistory(int $contract): View // lịch sử lương của hợp đồng
     {
         $contractData = $this->contracts->contractDetail($contract);
         abort_if($contractData === null, 404);
@@ -74,10 +74,10 @@ class ContractAdminController extends Controller
         ]);
     }
 
-    public function destroyLegacy(int $contract): RedirectResponse
+    public function destroyLegacy(int $contract): RedirectResponse // xóa hợp đồng
     {
         $this->modules->delete('contracts', (string) $contract);
 
-        return redirect()->route('hopdong.index')->with('success', 'Da xoa hop dong thanh cong.');
+        return redirect()->route('hopdong.index')->with('success', 'Đã xóa hợp đồng thành công.');
     }
 }

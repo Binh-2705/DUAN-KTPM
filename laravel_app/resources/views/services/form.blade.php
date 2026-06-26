@@ -17,10 +17,27 @@
 
     <section class="panel">
         @if (session('success'))
-            <div class="flash-alert flash-success flash-inline">{{ session('success') }}</div>
+            <div class="flash-alert flash-success flash-inline">
+                <div class="flash-title">Lưu dữ liệu thành công</div>
+                <div>{{ session('success') }}</div>
+                <div class="flash-hint">Bạn có thể tiếp tục thêm bản ghi khác hoặc quay lại danh sách để kiểm tra.</div>
+                <div class="flash-actions">
+                    <a class="btn btn-secondary" href="{{ route('services.show', ['service' => $service, 'resource' => $resource]) }}">Xem danh sách</a>
+                    @if ($mode === 'edit' && !empty($recordId))
+                        <a class="btn btn-secondary" href="{{ route('services.edit', ['service' => $service, 'resource' => $resource, 'id' => $recordId]) }}">Tiếp tục chỉnh sửa</a>
+                    @endif
+                </div>
+            </div>
         @endif
         @if ($errors->any())
-            <div class="flash-alert flash-error flash-inline">{{ $errors->first() }}</div>
+            <div class="flash-alert flash-error flash-inline">
+                <div class="flash-title">Không thể lưu bản ghi</div>
+                <div>{{ $errors->first() }}</div>
+                <div class="flash-hint">Kiểm tra kiểu dữ liệu từng trường rồi lưu lại.</div>
+                <div class="flash-actions">
+                    <a class="btn btn-secondary" href="{{ route('services.show', ['service' => $service, 'resource' => $resource]) }}">Quay về danh sách</a>
+                </div>
+            </div>
         @endif
 
         @php

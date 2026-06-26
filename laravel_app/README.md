@@ -1,12 +1,11 @@
-# Laravel Service Gateway
+# Laravel Service Console
 
-Laravel app nay dong vai tro web app chinh va API gateway cho he thong nhan su tach theo service/database.
+Laravel app nay dong vai tro web app chinh, web console quan tri du lieu, va API tach rieng theo tung service/database.
 
 ## Kien truc
 
 - Root app: Laravel trong `laravel_app`
-- Generic gateway: `/api/services/{service}/{resource}`
-- Service alias gateway: `/api/hr/...`, `/api/payroll/...`, `/api/attendance/...`
+- Dedicated API: `/api/hr/...`, `/api/payroll/...`, `/api/attendance/...`, `/api/recruitment/...`, `/api/training/...`, `/api/reports/...`
 - Web console: `/services`
 
 ## Service da map
@@ -26,15 +25,37 @@ Dat `SERVICE_GATEWAY_TOKEN` trong `.env` va gui mot trong hai header sau:
 - `X-Service-Token: your-token`
 - `Authorization: Bearer your-token`
 
+## Cau hinh tach API theo tung service
+
+De khi chuyen database/service sang project khac ma khong phai viet lai, hay cau hinh URL rieng cho moi service trong `.env`:
+
+```env
+INTERNAL_API_BASE_URL=http://localhost:8080/du_an2/api
+
+HR_API_BASE_URL=http://hr-service.local/api
+PAYROLL_API_BASE_URL=http://payroll-service.local/api
+ATTENDANCE_API_BASE_URL=http://attendance-service.local/api
+RECRUITMENT_API_BASE_URL=http://recruitment-service.local/api
+TRAINING_API_BASE_URL=http://training-service.local/api
+REPORTING_API_BASE_URL=http://reporting-service.local/api
+CHATBOT_API_BASE_URL=http://chatbot-service.local/api
+```
+
+Ghi chu:
+
+- Neu bien `*_API_BASE_URL` de trong, he thong se fallback ve `INTERNAL_API_BASE_URL`.
+- `InternalApiClient` da ho tro map theo service, nen khi doi URL service ban chi can sua `.env`, khong can sua lai controller/service nghiep vu.
+- Cac service ben ngoai can giu dung contract endpoint dang duoc goi (`/api/biz/...`, `/api/modules/...`, hoac endpoint dedicated tuong ung).
+
 ## Endpoint chinh
 
-- `GET /api/services`: catalog tong
-- `GET /api/{service}`: catalog rieng tung service
-- `GET /api/{service}/{resource}`: danh sach ban ghi
-- `GET /api/{service}/{resource}/{id}`: chi tiet ban ghi
-- `POST /api/{service}/{resource}`: tao ban ghi
-- `PUT /api/{service}/{resource}/{id}`: cap nhat ban ghi
-- `DELETE /api/{service}/{resource}/{id}`: xoa ban ghi
+- `GET /api/hr/employees`: danh sach nhan vien
+- `GET /api/hr/departments`: danh sach phong ban
+- `GET /api/attendance`: danh sach cham cong
+- `GET /api/payroll`: danh sach bang luong
+- `GET /api/recruitment/campaigns`: danh sach dot tuyen dung
+- `GET /api/training/courses`: danh sach khoa dao tao
+- `GET /api/reports`: danh sach bao cao
 
 Chi tiet frontend xem tai [docs/service-alias-api.md](docs/service-alias-api.md).
 
@@ -47,7 +68,7 @@ Chi tiet frontend xem tai [docs/service-alias-api.md](docs/service-alias-api.md)
 ## Web console
 
 - `GET /services`: xem tat ca service/resource da map
-- `GET /services/{service}/{resource}`: xem du lieu co phan trang
+- `GET /services/{service}/{resource}`: xem du lieu co phan trang qua service registry
 - `GET /services/{service}/{resource}/create`: tao ban ghi cho resource cho phep ghi
 - `GET /services/{service}/{resource}/{id}/edit`: sua ban ghi, co ho tro composite key
 

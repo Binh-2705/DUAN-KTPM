@@ -3,6 +3,7 @@
     $fieldLabels  = $moduleConfig['field_labels'] ?? [];
     $fieldOptions = $moduleConfig['field_options'] ?? [];
     $fieldLookups = $fieldLookups ?? [];
+    $hiddenFormColumns = array_map('strtolower', (array) ($moduleConfig['hidden_form_columns'] ?? []));
     $activeRouteKey = ($routeKey ?? $moduleKey);
     $editAction = null;
     if ($mode === 'edit') {
@@ -31,6 +32,9 @@
             @foreach ($resourceConfig['columns'] as $column)
                 @php
                     $field           = $column['field'];
+                    if (in_array(strtolower((string) $field), $hiddenFormColumns, true)) {
+                        continue;
+                    }
                     $isPrimaryKey    = in_array($field, $primaryKeys, true);
                     $isAutoIncrement = str_contains($column['extra'], 'auto_increment');
                     $shouldDisable   = ($mode === 'edit' && $isPrimaryKey) || $isAutoIncrement;

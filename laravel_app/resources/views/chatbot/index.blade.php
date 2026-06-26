@@ -1,5 +1,5 @@
 @php $title = 'Giám sát chatbot' @endphp
-@php $subtitle = 'Theo dõi phiên sử dụng chatbot, tin nhắn và action draft' @endphp
+@php $subtitle = 'Theo dõi phiên sử dụng chatbot, tin nhắn và bản nháp hành động' @endphp
 @extends('layouts.app')
 
 @section('content')
@@ -12,7 +12,7 @@
                     <th>Người dùng</th>
                     <th>Vai trò</th>
                     <th>Tin nhắn</th>
-                    <th>Draft</th>
+                    <th>Bản nháp</th>
                     <th>Hoạt động cuối</th>
                     <th>Thao tác</th>
                 </tr>

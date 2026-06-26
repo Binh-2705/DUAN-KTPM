@@ -68,34 +68,105 @@
                 </thead>
                 <tbody>
                     @forelse ($records as $record)
+                        @php
+                            $attendanceId = $record->MaCC ?? $record->id ?? $record->ma_cc ?? null;
+                            $employeeName = $record->HoTen ?? $record->ho_ten ?? $record->TenNhanVien ?? null;
+                            $employeeCode = $record->MaNV ?? $record->ma_nv ?? '';
+                            $departmentName = $record->TenPB ?? $record->ten_pb ?? $record->TenPhongBan ?? null;
+                            $workDate = $record->Ngay ?? $record->ngay ?? null;
+                            $timeIn = $record->GioVao ?? $record->gio_vao ?? null;
+                            $timeOut = $record->GioRa ?? $record->gio_ra ?? null;
+                            $status = $record->TrangThai ?? $record->trang_thai ?? null;
+
+                            $workDateTs = $workDate ? strtotime((string) $workDate) : false;
+                            $isTimeInValid = !empty($timeIn) && preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', (string) $timeIn) === 1;
+                            $isTimeOutValid = !empty($timeOut) && preg_match('/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', (string) $timeOut) === 1;
+                        @endphp
                         <tr>
-                            <td>{{ $record->MaCC }}</td>
                             <td>
-                                <strong>{{ $record->HoTen }}</strong>
-                                <div class="muted">{{ $record->MaNV }}{{ $record->TenPB ? ' - ' . $record->TenPB : '' }}</div>
+                                @if (!empty($attendanceId))
+                                    {{ $attendanceId }}
+                                @else
+                                    <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: thiếu mã chấm công</span>
+                                @endif
                             </td>
-                            <td>{{ $record->Ngay ? \Illuminate\Support\Carbon::parse($record->Ngay)->format('d/m/Y') : 'Chưa nhập' }}</td>
-                            <td>{{ $record->GioVao ?: '-' }}</td>
-                            <td>{{ $record->GioRa ?: '-' }}</td>
-                            <td>{{ $record->TrangThai }}</td>
+                            <td>
+                                @if (!empty($employeeName))
+                                    <strong>{{ $employeeName }}</strong>
+                                @else
+                                    <span class="field-status field-status-source">Thiếu dữ liệu nguồn tên nhân viên</span>
+                                @endif
+                                <div class="muted">
+                                    @if (!empty($employeeCode))
+                                        {{ $employeeCode }}{{ $departmentName ? ' - ' . $departmentName : '' }}
+                                    @else
+                                        <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: thiếu mã nhân viên</span>
+                                    @endif
+                                </div>
+                            </td>
+                            <td>
+                                @if ($workDate === null || $workDate === '')
+                                    <span class="field-status field-status-source">Thiếu dữ liệu nguồn ngày công</span>
+                                @elseif ($workDateTs === false)
+                                    <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: ngày công</span>
+                                @else
+                                    {{ date('d/m/Y', $workDateTs) }}
+                                @endif
+                            </td>
+                            <td>
+                                @if ($timeIn === null || $timeIn === '')
+                                    <span class="field-status field-status-source">Thiếu dữ liệu nguồn giờ vào</span>
+                                @elseif ($isTimeInValid)
+                                    {{ $timeIn }}
+                                @else
+                                    <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: giờ vào</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if ($timeOut === null || $timeOut === '')
+                                    <span class="field-status field-status-source">Thiếu dữ liệu nguồn giờ ra</span>
+                                @elseif ($isTimeOutValid)
+                                    {{ $timeOut }}
+                                @else
+                                    <span class="field-status field-status-invalid">Dữ liệu không hợp lệ: giờ ra</span>
+                                @endif
+                            </td>
+                            <td>
+                                @if (!empty($status))
+                                    {{ $status }}
+                                @else
+                                    <span class="field-status field-status-source">Thiếu dữ liệu nguồn trạng thái</span>
+                                @endif
+                            </td>
                             <td>
                                 <div class="button-row">
                                     @if ($canEdit)
-                                        <a href="{{ route('chamcong.edit', ['attendance' => $record->MaCC]) }}" class="btn btn-secondary">Sửa</a>
+                                        @if ($attendanceId)
+                                            <a href="{{ route('chamcong.edit', ['attendance' => $attendanceId]) }}" class="btn btn-secondary">Sửa</a>
+                                        @endif
                                     @endif
                                     @if ($canDelete)
-                                        <form method="post" action="{{ route('chamcong.destroy', ['attendance' => $record->MaCC]) }}" class="inline-form" onsubmit="return confirm('Bạn có chắc muốn xóa bản ghi chấm công này?');">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="btn btn-danger">Xóa</button>
-                                        </form>
+                                        @if ($attendanceId)
+                                            <form method="post" action="{{ route('chamcong.destroy', ['attendance' => $attendanceId]) }}" class="inline-form" onsubmit="return confirm('Bạn có chắc muốn xóa bản ghi chấm công này?');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-danger">Xóa</button>
+                                            </form>
+                                        @endif
                                     @endif
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="muted">Không có dữ liệu chấm công.</td>
+                            <td colspan="7" class="muted">
+                                <div class="empty-state-note">
+                                    <span>Không có dữ liệu chấm công phù hợp bộ lọc hiện tại.</span>
+                                    @if ($canCreate)
+                                        <a href="{{ route('chamcong.create') }}" class="btn btn-secondary">Thêm bản ghi chấm công</a>
+                                    @endif
+                                </div>
+                            </td>
                         </tr>
                     @endforelse
                 </tbody>

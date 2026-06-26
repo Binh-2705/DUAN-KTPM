@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 
 use App\Services\TrainingService;
 use Illuminate\Database\QueryException;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use RuntimeException;
@@ -21,12 +22,27 @@ class TrainingController extends Controller
     public function index(Request $request): View
     {
         $courses = $this->trainingService->paginate($request->only(['q', 'status']));
+        /** @var LengthAwarePaginator $courses */
+        $courses->setCollection(
+            $courses->getCollection()->map(fn ($course) => (object) $this->normalizeCourseListRow((array) $course))
+        );
         $courses->appends($request->query());
 
         return view('daotao.index', [
             'courses' => $courses,
             'filters' => $request->only(['q', 'status']),
         ]);
+    }
+
+    private function normalizeCourseListRow(array $row): array
+    {
+        return [
+            'MaKDT' => (int) ($row['MaKDT'] ?? 0),
+            'TenKhoaDaoTao' => (string) ($row['TenKhoaDaoTao'] ?? ''),
+            'DonViToChuc' => (string) ($row['DonViToChuc'] ?? ''),
+            'SoHocVien' => (int) ($row['SoHocVien'] ?? 0),
+            'TrangThai' => (string) ($row['TrangThai'] ?? ''),
+        ];
     }
 
     public function create(): View
@@ -42,9 +58,9 @@ class TrainingController extends Controller
             $courseId = $this->trainingService->create($payload);
 
             return redirect()->route('daotao.edit', ['training' => $courseId])
-                ->with('success', 'Da tao khoa dao tao thanh cong.');
+                ->with('success', 'Đã tạo khóa đào tạo thành công.');
         } catch (QueryException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the tao khoa dao tao: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể tạo khóa đào tạo: ' . $exception->getMessage()]);
         }
     }
 
@@ -64,9 +80,9 @@ class TrainingController extends Controller
             $this->trainingService->update($training, $payload);
 
             return redirect()->route('daotao.edit', ['training' => $training])
-                ->with('success', 'Da cap nhat khoa dao tao thanh cong.');
+                ->with('success', 'Đã cập nhật khóa đào tạo thành công.');
         } catch (QueryException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the cap nhat khoa dao tao: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể cập nhật khóa đào tạo: ' . $exception->getMessage()]);
         }
     }
 
@@ -76,12 +92,12 @@ class TrainingController extends Controller
             $this->trainingService->delete($training);
 
             return redirect()->route('daotao.index')
-                ->with('success', 'Da xoa khoa dao tao thanh cong.');
+                ->with('success', 'Đã xóa khóa đào tạo thành công.');
         } catch (QueryException $exception) {
-            return back()->withErrors(['form' => 'Khong the xoa khoa dao tao.']);
+            return back()->withErrors(['form' => 'Không thể xóa khóa đào tạo.']);
         } catch (RuntimeException $exception) {
             return redirect()->route('daotao.index')
-                ->withErrors(['form' => 'Khong the ket noi dich vu dao tao, da chuyen sang du lieu du phong.']);
+                ->withErrors(['form' => 'Không thể kết nối dịch vụ đào tạo, đã chuyển sang dữ liệu dự phòng.']);
         }
     }
 
@@ -104,14 +120,14 @@ class TrainingController extends Controller
 
             if (!$created) {
                 return redirect()->route('daotao.hocvien', ['training' => $training])
-                    ->withErrors(['form' => 'Nhan vien nay da co trong khoa dao tao.']);
+                    ->withErrors(['form' => 'Nhân viên này đã có trong khóa đào tạo.']);
             }
 
             return redirect()->route('daotao.hocvien', ['training' => $training])
-                ->with('success', 'Da them nhan vien vao khoa dao tao.');
+                ->with('success', 'Đã thêm nhân viên vào khóa đào tạo.');
         } catch (QueryException $exception) {
             return redirect()->route('daotao.hocvien', ['training' => $training])
-                ->withErrors(['form' => 'Khong the them nhan vien vao khoa dao tao.']);
+                ->withErrors(['form' => 'Không thể thêm nhân viên vào khóa đào tạo.']);
         }
     }
 
@@ -132,10 +148,10 @@ class TrainingController extends Controller
             ]);
 
             return redirect()->route('daotao.hocvien', ['training' => (int) $validated['MaKDT']])
-                ->with('success', 'Da cap nhat ket qua dao tao.');
+                ->with('success', 'Đã cập nhật kết quả đào tạo.');
         } catch (QueryException $exception) {
             return redirect()->route('daotao.hocvien', ['training' => (int) $validated['MaKDT']])
-                ->withErrors(['form' => 'Khong the cap nhat ket qua dao tao.']);
+                ->withErrors(['form' => 'Không thể cập nhật kết quả đào tạo.']);
         }
     }
 
@@ -152,7 +168,7 @@ class TrainingController extends Controller
 
         if (strtotime((string) $payload['DenNgay']) < strtotime((string) $payload['TuNgay'])) {
             throw ValidationException::withMessages([
-                'DenNgay' => 'Den ngay phai lon hon hoac bang tu ngay.',
+                'DenNgay' => 'Đến ngày phải lớn hơn hoặc bằng từ ngày.',
             ]);
         }
 

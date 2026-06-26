@@ -59,7 +59,7 @@ class PasswordRecoveryController extends Controller
 
         $this->security->updatePassword((int) $match['account']['MaTK'], password_hash($payload['MatKhauMoi'], PASSWORD_DEFAULT));
 
-        return redirect()->route('login.form')->with('success', 'Dat lai mat khau thanh cong. Vui long dang nhap lai.');
+        return redirect()->route('login.form')->with('success', 'Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại.');
     }
 
     public function showForcedChange(Request $request): View|RedirectResponse
@@ -103,7 +103,7 @@ class PasswordRecoveryController extends Controller
         $request->session()->put('taikhoan', $this->security->getById($maTK));
         $request->session()->put('must_change_password', false);
 
-        return redirect()->route('dashboard')->with('success', 'Da doi mat khau thanh cong.');
+        return redirect()->route('dashboard')->with('success', 'Đã đổi mật khẩu thành công.');
     }
 
     public function showReset(Request $request): View
@@ -127,12 +127,12 @@ class PasswordRecoveryController extends Controller
 
         $tokenRow = $this->security->findValidResetToken($payload['token']);
         if (!$tokenRow) {
-            return back()->withErrors(['form' => 'Lien ket khong hop le hoac da het han.']);
+            return back()->withErrors(['form' => 'Liên kết không hợp lệ hoặc đã hết hạn.']);
         }
 
         $this->security->updatePassword((int) $tokenRow['MaTK'], password_hash($payload['MatKhauMoi'], PASSWORD_DEFAULT));
         $this->security->markResetTokenUsed((int) $tokenRow['id']);
 
-        return redirect()->route('login.form')->with('success', 'Dat lai mat khau thanh cong.');
+        return redirect()->route('login.form')->with('success', 'Đặt lại mật khẩu thành công.');
     }
 }

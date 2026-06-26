@@ -57,11 +57,22 @@ Route::get('/', function () {
 });
 
 Route::get('/uploads/{path}', function (string $path) {
-    $filePath = base_path('../uploads/' . $path);
-    if (!file_exists($filePath)) {
+    $uploadsRoot = realpath(base_path('../uploads'));
+    $resolvedPath = realpath(base_path('../uploads/' . $path));
+
+    if ($uploadsRoot === false || $resolvedPath === false) {
         abort(404);
     }
-    return response()->file($filePath);
+
+    $normalizedRoot = rtrim(str_replace('\\', '/', $uploadsRoot), '/') . '/';
+    $normalizedResolved = str_replace('\\', '/', $resolvedPath);
+
+    // Prevent path traversal by ensuring the resolved file stays inside uploads root.
+    if (strpos($normalizedResolved, $normalizedRoot) !== 0 || !is_file($resolvedPath)) {
+        abort(404);
+    }
+
+    return response()->file($resolvedPath);
 })->name('legacy.upload')->where('path', '.+');
 
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login.form');
@@ -564,6 +575,13 @@ $registerResourceModuleRoutes = function (string $prefix, string $namePrefix, ar
                 ->defaults('module', $moduleKey);
         }
 
+        if (($moduleConfig['legacy_name'] ?? $moduleKey) === 'quyphep') {
+            Route::post('/seed-annual-balances', [ResourceModuleController::class, 'seedAnnualLeaveBalances'])
+                ->name('seed-annual')
+                ->middleware(['session.auth', 'permission:sua_quyphep'])
+                ->defaults('module', $moduleKey);
+        }
+
         if (!$isReadOnly) {
             Route::get('/create', [ResourceModuleController::class, 'create'])
                 ->name('create')
@@ -626,6 +644,7 @@ $registerResourceModuleRoutes = function (string $prefix, string $namePrefix, ar
                 ->middleware(['session.auth', 'permission:tuchoi_nghiphep'])
                 ->defaults('module', $moduleKey);
         }
+
     });
 };
 

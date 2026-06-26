@@ -30,11 +30,22 @@
             <p>Sử dụng tài khoản nội bộ để tiếp tục làm việc trên hệ thống nhân sự mới.</p>
 
             @if ($errors->any())
-                <div class="auth-alert auth-alert-error">{{ $errors->first() }}</div>
+                <div class="auth-alert auth-alert-error">
+                    <span class="auth-alert-title">Đăng nhập chưa thành công</span>
+                    <span>{{ $errors->first() }}</span>
+                    <span class="auth-alert-hint">Kiểm tra tên đăng nhập, mật khẩu hoặc dùng tính năng quên mật khẩu.</span>
+                    <span class="auth-alert-actions">
+                        <a href="{{ route('password.forgot') }}">Khôi phục mật khẩu</a>
+                    </span>
+                </div>
             @endif
 
             @if (session('success'))
-                <div class="auth-alert auth-alert-success">{{ session('success') }}</div>
+                <div class="auth-alert auth-alert-success">
+                    <span class="auth-alert-title">Thông tin đã được cập nhật</span>
+                    <span>{{ session('success') }}</span>
+                    <span class="auth-alert-hint">Bạn có thể đăng nhập ngay bằng thông tin mới.</span>
+                </div>
             @endif
 
             <form method="post" action="{{ route('login.submit') }}" class="auth-form">

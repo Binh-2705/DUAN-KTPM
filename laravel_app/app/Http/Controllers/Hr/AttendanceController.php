@@ -57,9 +57,9 @@ class AttendanceController extends Controller
             $attendanceId = $this->attendanceService->create($payload);
 
             return redirect()->route('chamcong.edit', ['attendance' => $attendanceId])
-                ->with('success', 'Da tao cham cong thanh cong.');
+                ->with('success', 'Đã tạo chấm công thành công.');
         } catch (QueryException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the tao cham cong: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể tạo chấm công: ' . $exception->getMessage()]);
         }
     }
 
@@ -83,9 +83,9 @@ class AttendanceController extends Controller
             $this->attendanceService->update($attendance, $payload);
 
             return redirect()->route('chamcong.edit', ['attendance' => $attendance])
-                ->with('success', 'Da cap nhat cham cong thanh cong.');
+                ->with('success', 'Đã cập nhật chấm công thành công.');
         } catch (QueryException $exception) {
-            return back()->withInput()->withErrors(['form' => 'Khong the cap nhat cham cong: ' . $exception->getMessage()]);
+            return back()->withInput()->withErrors(['form' => 'Không thể cập nhật chấm công: ' . $exception->getMessage()]);
         }
     }
 
@@ -95,9 +95,9 @@ class AttendanceController extends Controller
             $this->attendanceService->delete($attendance);
 
             return redirect()->route('chamcong.index')
-                ->with('success', 'Da xoa cham cong thanh cong.');
+                ->with('success', 'Đã xóa chấm công thành công.');
         } catch (QueryException $exception) {
-            return back()->withErrors(['form' => 'Khong the xoa cham cong.']);
+            return back()->withErrors(['form' => 'Không thể xóa chấm công.']);
         }
     }
 
@@ -183,7 +183,7 @@ class AttendanceController extends Controller
             return redirect()->route('chamcong.matrix', [
                 'thang' => (int) $request->input('thang', now()->month),
                 'nam' => (int) $request->input('nam', now()->year),
-            ])->withErrors(['form' => 'Khong the xuat Excel cham cong luc nay. Vui long thu lai.']);
+            ])->withErrors(['form' => 'Không thể xuất Excel chấm công lúc này. Vui lòng thử lại.']);
         }
     }
 
@@ -194,7 +194,7 @@ class AttendanceController extends Controller
                 'MaCC'      => ['nullable', 'integer', 'min:0'],
                 'MaNV'      => ['required', 'integer'],
                 'Ngay'      => ['required', 'date'],
-                'TrangThai' => ['nullable', 'string', 'in:Di lam,Nghi phep,Nghi khong luong,Cong tac,Le,Di muon'],
+                'TrangThai' => ['nullable', 'string', 'in:Đi làm,Nghỉ phép,Nghỉ không lương,Công tác,Lễ,Đi muộn'],
             ]);
 
             $maCC = (int) ($data['MaCC'] ?? 0);
@@ -261,7 +261,7 @@ class AttendanceController extends Controller
             'Ngay' => ['required', 'date'],
             'GioVao' => ['nullable', 'date_format:H:i'],
             'GioRa' => ['nullable', 'date_format:H:i'],
-            'TrangThai' => ['required', 'in:Di lam,Nghi phep,Nghi khong luong,Cong tac,Le,Di muon'],
+            'TrangThai' => ['required', 'in:Đi làm,Nghỉ phép,Nghỉ không lương,Công tác,Lễ,Đi muộn'],
             'GhiChu' => ['nullable', 'string', 'max:255'],
         ]);
     }

@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Services\EmployeeProfileAdminService;
-use App\Services\GenericResourceModuleService;
 use App\Services\PermissionService;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Tests\TestCase;
@@ -12,18 +11,14 @@ class EmployeeProfileAdminPagesTest extends TestCase
 {
     public function test_employee_profile_create_page_renders(): void
     {
+        config(['laravel_resource_modules.employee-profiles.field_lookups' => []]);
+
         $this->mock(PermissionService::class, fn ($mock) => $mock->shouldReceive('hasPermission', 'hasPermissionFromCache')->andReturnTrue());
-        $this->mock(GenericResourceModuleService::class, function ($mock) {
-            $mock->shouldReceive('describe')->once()->with('employee-profiles')->andReturn([
-                'module' => ['title' => 'Ho so nhan vien', 'subtitle' => 'Quan tri ho so ca nhan', 'name' => 'Ho so nhan vien', 'legacy_name' => 'hosocanhan'],
-                'resource' => ['primary_key' => 'MaHoSo', 'read_only' => false, 'columns' => []],
-            ]);
-        });
 
         $this->withSession(['MaTK' => 3, 'quyen' => ['sua_nhanvien'], 'taikhoan' => ['VaiTro' => 'Admin']])
             ->get('/hosocanhan/create')
             ->assertOk()
-            ->assertSee('Ho so nhan vien', false);
+            ->assertSee('Hồ sơ nhân viên', false);
     }
 
     public function test_employee_profile_detail_page_renders(): void

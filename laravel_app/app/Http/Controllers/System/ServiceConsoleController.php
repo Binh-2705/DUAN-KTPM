@@ -98,14 +98,14 @@ class ServiceConsoleController extends Controller
                 return redirect()->route('services.show', [
                     'service' => $service,
                     'resource' => $resource,
-                ])->with('success', 'Da tao ban ghi thanh cong.');
+                ])->with('success', 'Đã tạo bản ghi thành công.');
             }
 
             return redirect()->route('services.edit', [
                 'service' => $service,
                 'resource' => $resource,
                 'id' => $recordId,
-            ])->with('success', 'Da tao ban ghi thanh cong.');
+            ])->with('success', 'Đã tạo bản ghi thành công.');
         } catch (InvalidArgumentException $exception) {
             return back()->withInput()->withErrors(['form' => $exception->getMessage()]);
         }
@@ -122,7 +122,7 @@ class ServiceConsoleController extends Controller
                 'service' => $service,
                 'resource' => $resource,
                 'id' => $id,
-            ])->with('success', 'Da cap nhat ban ghi thanh cong.');
+                ])->with('success', 'Đã cập nhật bản ghi thành công.');
         } catch (InvalidArgumentException $exception) {
             return back()->withInput()->withErrors(['form' => $exception->getMessage()]);
         }
@@ -136,7 +136,7 @@ class ServiceConsoleController extends Controller
             return redirect()->route('services.show', [
                 'service' => $service,
                 'resource' => $resource,
-            ])->with('success', 'Da xoa ban ghi thanh cong.');
+            ])->with('success', 'Đã xóa bản ghi thành công.');
         } catch (InvalidArgumentException $exception) {
             return back()->withErrors(['form' => $exception->getMessage()]);
         }
@@ -172,8 +172,8 @@ class ServiceConsoleController extends Controller
 
         if ($payload === []) {
             throw new InvalidArgumentException($isUpdate
-                ? 'Khong co truong nao de cap nhat.'
-                : 'Khong co du lieu hop le de tao ban ghi.');
+                ? 'Không có trường nào để cập nhật.'
+                : 'Không có dữ liệu hợp lệ để tạo bản ghi.');
         }
 
         return $payload;

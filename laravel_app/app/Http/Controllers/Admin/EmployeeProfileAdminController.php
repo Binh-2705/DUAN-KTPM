@@ -17,15 +17,15 @@ class EmployeeProfileAdminController extends Controller
     {
     }
 
-    public function show(int $profile): View
+    public function show(int $profile): View //xem chi tiết hồ sơ cá nhâm
     {
-        $record = $this->profiles->profileDetail($profile);
+        $record = $this->profiles->profileDetail($profile); 
         abort_if($record === null, 404);
 
         return view('hosocanhan.show', ['profile' => $record]);
     }
 
-    public function reviewRequests(Request $request): View
+    public function reviewRequests(Request $request): View //xem danh sách yêu cầu cập nhật hồ sơ cá nhân đang chờ xử lý
     {
         abort_unless($this->isAdminOrManager($request), 403);
 
@@ -34,7 +34,7 @@ class EmployeeProfileAdminController extends Controller
         ]);
     }
 
-    public function resolveRequest(Request $request, int $reviewRequest): RedirectResponse
+    public function resolveRequest(Request $request, int $reviewRequest): RedirectResponse // xử lý yêu cầu cập nhật hồ sơ cá nhân
     {
         abort_unless($this->isAdminOrManager($request), 403);
 
@@ -54,10 +54,10 @@ class EmployeeProfileAdminController extends Controller
             return redirect()->route('hosocanhan.review-requests')->withErrors($exception->getMessage());
         }
 
-        return redirect()->route('hosocanhan.review-requests')->with('success', 'Da xu ly yeu cau cap nhat ho so.');
+        return redirect()->route('hosocanhan.review-requests')->with('success', 'Đã xử lý yêu cầu cập nhật hồ sơ.');
     }
 
-    public function employeeInfo(Request $request): JsonResponse
+    public function employeeInfo(Request $request): JsonResponse // lấy thông tin cơ bản của nhân viên (dùng cho AJAX)
     {
         $employeeId = (int) $request->query('MaNV', 0);
         if ($employeeId <= 0) {
@@ -67,7 +67,7 @@ class EmployeeProfileAdminController extends Controller
         return response()->json($this->profiles->employeeInfo($employeeId) ?? []);
     }
 
-    private function isAdminOrManager(Request $request): bool
+    private function isAdminOrManager(Request $request): bool // kiểm tra xem người dùng có phải là admin hoặc quản lý không
     {
         $role = strtolower(trim((string) data_get($request->session()->get('taikhoan', []), 'VaiTro', '')));
 
